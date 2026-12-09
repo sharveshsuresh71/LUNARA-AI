@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LUNARA AI · Turn documents into knowledge</title>
+<meta name="description" content="Upload your notes or a PDF and get summaries, source-verified answers and practice quizzes.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4 L54 20 L48 52 L32 60 L16 52 L10 20 Z' fill='%238060C9'/%3E%3Cpath d='M38 17 A15 15 0 1 0 47 40 A12 12 0 1 1 38 17 Z' fill='%23F8F6FC'/%3E%3C/svg%3E">
+<style>
+  /* Brand tokens */
+  :root {
+    --bg: #100D19; --bg2: #191426; --purple: #8060C9; --lavender: #BCA8EF;
+    --silver: #E6E0F2; --white: #F8F6FC; --muted: #A7A0B6; --line: rgba(188,168,239,.14);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--silver);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.6; }
+  body {
+    background:
+      radial-gradient(1000px 500px at 85% -10%, rgba(128,96,201,.18), transparent 60%),
+      radial-gradient(800px 500px at -10% 110%, rgba(188,168,239,.08), transparent 60%),
+      var(--bg);
+    min-height: 100vh;
+  }
+  a { color: var(--lavender); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+  .brand { display: flex; align-items: center; gap: 12px; color: var(--white); text-decoration: none; }
+  .brand .name { font-family: Georgia, serif; letter-spacing: 5px; font-size: 1.05rem; }
+  .brand .ai { font-size: .6rem; letter-spacing: 2px; background: var(--lavender); color: var(--bg);
+    padding: 2px 6px; border-radius: 6px; font-weight: 600; margin-left: 6px; }
+  nav a { color: var(--muted); text-decoration: none; margin-left: 22px; font-size: .95rem; }
+  nav a:hover { color: var(--white); }
+  .hero { display: grid; grid-template-columns: 1.2fr .8fr; gap: 40px; align-items: center; padding: 56px 0 40px; }
+  .eyebrow { color: var(--lavender); text-transform: uppercase; letter-spacing: 2px; font-size: .75rem; }
+  h1 { font-family: Georgia, "Iowan Old Style", serif; font-weight: 400; color: var(--white);
+    font-size: clamp(2.2rem, 5vw, 3.4rem); line-height: 1.1; margin: .5rem 0 1rem; }
+  .sub { color: var(--muted); font-size: 1.1rem; max-width: 560px; }
+  .cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
+  .btn { display: inline-block; padding: 12px 22px; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: .98rem; }
+  .btn-primary { background: linear-gradient(135deg, #8060C9, #6A4DB5); color: var(--white); }
+  .btn-ghost { border: 1px solid rgba(188,168,239,.4); color: var(--lavender); }
+  .btn:hover { filter: brightness(1.1); }
+  .moon { width: 100%; max-width: 300px; justify-self: end; }
+  .moon .float { animation: float 9s ease-in-out infinite; transform-origin: 100px 100px; }
+  @keyframes float { 0%,100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-6px) rotate(2deg); } }
+  .iridescent { height: 2px; border-radius: 2px; margin: 30px 0;
+    background: linear-gradient(90deg, rgba(188,168,239,0), #BCA8EF 30%, #E6E0F2 50%, #8060C9 75%, rgba(128,96,201,0)); }
+  h2 { font-family: Georgia, serif; font-weight: 400; color: var(--white); font-size: 1.6rem; margin: 0 0 16px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .card { background: linear-gradient(180deg, rgba(34,28,51,.85), rgba(25,20,38,.85));
+    border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .card h3 { font-family: Georgia, serif; font-weight: 400; color: var(--white); margin: 0 0 8px; font-size: 1.15rem; }
+  .card p { color: var(--muted); margin: 0; font-size: .95rem; }
+  .steps { counter-reset: s; padding: 0; list-style: none; }
+  .steps li { counter-increment: s; padding: 12px 0 12px 46px; position: relative; color: var(--silver); border-bottom: 1px solid var(--line); }
+  .steps li::before { content: counter(s); position: absolute; left: 0; top: 12px; width: 30px; height: 30px; border-radius: 50%;
+    background: rgba(128,96,201,.2); color: var(--lavender); display: grid; place-items: center; font-weight: 600; }
+  footer { border-top: 1px solid var(--line); margin-top: 60px; padding: 24px 0; color: var(--muted); font-size: .9rem;
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  @media (max-width: 760px) {
+    .hero { grid-template-columns: 1fr; padding-top: 32px; }
+    .moon { justify-self: center; max-width: 180px; }
+    .grid { grid-template-columns: 1fr; }
+    nav a { margin-left: 14px; font-size: .88rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { .moon .float { animation: none; } }
+</style>
+</head>
+<body>
+
+<!-- CHANGE THIS to your live app address after you deploy it (for example https://lunara.streamlit.app) -->
+<script>const APP_URL = "https://YOUR-APP-ADDRESS.streamlit.app";</script>
+
+<div class="wrap">
+  <header>
+    <a class="brand" href="#">
+      <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#E6E0F2"/><stop offset=".5" stop-color="#BCA8EF"/><stop offset="1" stop-color="#8060C9"/></linearGradient></defs>
+        <path d="M32 4 L54 20 L48 52 L32 60 L16 52 L10 20 Z" fill="url(#g)"/>
+        <path d="M38 17 A15 15 0 1 0 47 40 A12 12 0 1 1 38 17 Z" fill="#F8F6FC"/>
+      </svg>
+      <span class="name">LUNARA</span><span class="ai">AI</span>
+    </a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#privacy">Privacy</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div>
+      <div class="eyebrow">Turn documents into knowledge. Learn beyond limits.</div>
+      <h1>Your knowledge, illuminated.</h1>
+      <p class="sub">Transform your documents into summaries, trusted answers, and personalized practice sessions.</p>
+      <div class="cta">
+        <a class="btn btn-primary" id="open-app" href="#">Upload your first document</a>
+        <a class="btn btn-ghost" href="#features">Explore features</a>
+      </div>
+    </div>
+    <svg class="moon" viewBox="0 0 200 200" aria-hidden="true">
+      <defs>
+        <linearGradient id="hm" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#E6E0F2"/><stop offset=".45" stop-color="#BCA8EF"/><stop offset="1" stop-color="#8060C9"/></linearGradient>
+        <radialGradient id="glow"><stop offset="0" stop-color="#8060C9" stop-opacity=".45"/><stop offset="1" stop-color="#8060C9" stop-opacity="0"/></radialGradient>
+      </defs>
+      <circle cx="100" cy="100" r="96" fill="url(#glow)"/>
+      <g class="float">
+        <path d="M100 22 L164 66 L146 150 L100 178 L54 150 L36 66 Z" fill="url(#hm)" opacity=".94"/>
+        <path d="M100 22 L100 178 M36 66 L164 66 M36 66 L100 104 L164 66 M54 150 L100 104 L146 150" stroke="#100D19" stroke-opacity=".3" stroke-width="1.2" fill="none"/>
+        <path d="M118 52 A46 46 0 1 0 146 124 A38 38 0 1 1 118 52 Z" fill="#F8F6FC" opacity=".95"/>
+      </g>
+    </svg>
+  </section>
+
+  <div class="iridescent"></div>
+
+  <section id="features">
+    <h2>What LUNARA does</h2>
+    <div class="grid">
+      <div class="card"><h3>Smart summaries</h3><p>An overview, five key takeaways, concepts, definitions, important facts and revision notes.</p></div>
+      <div class="card"><h3>Source-verified answers</h3><p>Every answer shows the exact passage from your document and its page number.</p></div>
+      <div class="card"><h3>Practice quizzes</h3><p>Five multiple-choice questions built only from your document, with explanations and sources.</p></div>
+    </div>
+  </section>
+
+  <div class="iridescent"></div>
+
+  <section id="how">
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li>Upload a PDF or paste your notes.</li>
+      <li>LUNARA reads each page and keeps the page numbers.</li>
+      <li>Ask questions, generate a summary or take a quiz.</li>
+      <li>Check any answer against its original quotation, then export your notes as Markdown.</li>
+    </ol>
+  </section>
+
+  <div class="iridescent"></div>
+
+  <section id="privacy">
+    <h2>Privacy and document security</h2>
+    <div class="card">
+      <p>Documents are stored on the LUNARA server and are visible only in your workspace. Text is sent to the AI provider only to create a summary, answer or quiz. You can delete any document, along with its summaries, quizzes and chat history. LUNARA does not have user accounts yet, so keep your workspace link private.</p>
+    </div>
+  </section>
+
+  <footer>
+    <span>© LUNARA AI</span>
+    <span>Turn documents into knowledge. Learn beyond limits.</span>
+  </footer>
+</div>
+
+<script>
+  // Open the live app in a new tab, or show a clear note until the address is set.
+  const btn = document.getElementById("open-app");
+  if (APP_URL.includes("YOUR-APP-ADDRESS")) {
+    btn.href = "#";
+    btn.addEventListener("click", (e) => { e.preventDefault(); alert("The LUNARA app address has not been set yet."); });
+  } else {
+    btn.href = APP_URL;
+    btn.target = "_blank";
+    btn.rel = "noopener";
+  }
+</script>
+</body>
+</html>
