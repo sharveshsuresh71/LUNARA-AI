@@ -62,8 +62,20 @@ if page == "Welcome":
         st.warning("The Welcome page file (static/landing.html) is missing from the app. "
                    "Upload the static folder to GitHub, then reboot the app. The other pages still work.")
     st.stop()
-if page == "Dashboard":
-    components.iframe("/app/static/hero3d.html", height=260, scrolling=False)
+from urllib.parse import urlencode
+PAGE_SUB = {
+    "Dashboard": "Your study space",
+    "My Library": "Every document you have uploaded",
+    "Document Workspace": "Read, summarise and study one document",
+    "Ask LUNARA": "Ask questions, get quoted answers",
+    "AI Summaries": "Overview, takeaways, concepts and notes",
+    "Practice Quizzes": "Five questions from your document",
+    "Learning Progress": "Your study activity",
+    "Export Center": "Download your study material",
+    "Settings": "Preferences and data",
+}
+_hdr = urlencode({"title": "LUNARA AI" if page == "Dashboard" else page, "sub": PAGE_SUB.get(page, "")})
+components.iframe(f"/app/static/hero3d.html?{_hdr}", height=200 if page != "Dashboard" else 260, scrolling=False)
 try:
     views.VIEWS[page]()
 except Exception as exc:  # noqa: BLE001 - keep the app usable after an unexpected error
