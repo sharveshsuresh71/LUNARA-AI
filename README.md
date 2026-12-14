@@ -30,6 +30,19 @@ LUNARA is a study companion for PDFs and notes. Upload a document and get:
 3. **Generation**: Gemini or Groq is called server-side in JSON mode with task-specific prompts and schemas. Timeouts, retries with backoff, rate-limit and auth errors are handled with friendly messages.
 4. **Validation**: quotes must appear in the retrieved passages, page numbers come from stored metadata (never from the model), quiz questions need four distinct options and a verifiable source quote, and malformed output is retried or reported.
 
+## Project structure
+
+```
+app.py                  Streamlit entry point
+lunara/                 App code (views, services, storage, retrieval)
+tests/                  Tests (no API key needed)
+assets/                 Favicon
+.streamlit/config.toml  Theme and server settings
+requirements.txt        App dependencies
+website/                Landing page for Vercel (static HTML, no build step)
+DEPLOY.md               Step-by-step deployment guide
+```
+
 ## Run locally
 
 ```bash

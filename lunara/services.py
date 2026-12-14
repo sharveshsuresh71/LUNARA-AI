@@ -9,7 +9,7 @@ from lunara.llm import generate_json
 from lunara.pdf_processing import Chunk
 from lunara.prompts import (
     QA_SCHEMA, QA_SYSTEM, QUIZ_SCHEMA, QUIZ_SYSTEM, SIMPLIFY_SCHEMA, SIMPLIFY_SYSTEM,
-    SUMMARY_SCHEMA, SUMMARY_SYSTEM, format_passages,
+    NOTES_SCHEMA, NOTES_SYSTEM, SUMMARY_SCHEMA, SUMMARY_SYSTEM, format_passages,
 )
 from lunara.retrieval import BM25Index, find_quote
 
@@ -29,11 +29,47 @@ def _str_list(v: Any) -> list[str]:
 
 # ---------- summary ----------
 
+def _group_chunks(chunks: list[Chunk], budget: int) -> list[list[Chunk]]:
+    """Split chunks into consecutive groups that each fit the character budget."""
+    groups: list[list[Chunk]] = []
+    current: list[Chunk] = []
+    used = 0
+    for c in chunks:
+        n = len(c.text)
+        if current and used + n > budget:
+            groups.append(current)
+            current, used = [], 0
+        current.append(c)
+        used += n
+    if current:
+        groups.append(current)
+    return groups
+
+
+def _reduce_to_notes(chunks: list[Chunk], settings: Settings) -> list[Chunk]:
+    """Map step: summarise each section into notes. Repeats until the notes fit the budget."""
+    budget = settings.context_budget_chars
+    while sum(len(c.text) for c in chunks) > budget:
+        reduced: list[Chunk] = []
+        for group in _group_chunks(chunks, budget):
+            passages, _ = format_passages(group)
+            raw = generate_json(NOTES_SYSTEM, f"Passages:\n\n{passages}", NOTES_SCHEMA, settings)
+            notes = _str_list(raw.get("notes"))
+            if not notes:
+                continue
+            reduced.append(Chunk(index=len(reduced), page_start=None, page_end=None,
+                                 text="\n".join(f"- {n}" for n in notes)))
+        if not reduced or sum(len(c.text) for c in reduced) >= sum(len(c.text) for c in chunks):
+            raise ProviderError("The document is too long to summarise in one pass. Try a shorter file.")
+        chunks = reduced
+    return chunks
+
+
 def generate_summary(title: str, chunks: list[Chunk], settings: Settings | None = None) -> dict[str, Any]:
+    """Summarise the whole document. Long documents are summarised section by section first."""
     settings = settings or get_settings()
-    index = BM25Index(chunks)
-    sample = index.spread_sample(settings.context_budget_chars)
-    passages, _ = format_passages(sample)
+    source = _reduce_to_notes(chunks, settings)
+    passages, _ = format_passages(source)
     user = (f"Document title: {title}\n\nPassages covering the document:\n\n{passages}\n\n"
             "Write the summary. Exactly five key takeaways. Do not add facts that are not in the passages.")
     last: Exception | None = None

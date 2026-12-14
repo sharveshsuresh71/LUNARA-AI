@@ -33,6 +33,8 @@ class Settings:
     gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     groq_model: str = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
     llm_provider: str = os.getenv("LLM_PROVIDER", "auto").lower()  # auto | gemini | groq
+    # Uploaded documents older than this many days are deleted automatically (0 = keep forever).
+    retention_days: int = _int("LUNARA_RETENTION_DAYS", 30)
 
 
 def get_settings() -> Settings:

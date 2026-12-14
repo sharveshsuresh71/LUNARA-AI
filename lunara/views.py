@@ -223,6 +223,8 @@ def render_welcome() -> None:
             "- Your document text is not written to application logs.\n"
             "- You can delete any document, and all of its summaries, quizzes and chat history, at any time "
             "from My Library or Settings.\n"
+            + (f"- Documents are deleted automatically {get_settings().retention_days} days after upload.\n"
+               if get_settings().retention_days > 0 else "- Documents are kept until you delete them.\n") +
             "- There are no user accounts yet. Your workspace is identified by the `?ws=` token in the page "
             "address. Keep that link private: anyone who has it can open your workspace.")
 

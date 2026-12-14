@@ -6,7 +6,7 @@ import sqlite3
 import threading
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -307,3 +307,26 @@ def document_stats(owner_id: str) -> dict[str, Any]:
             (owner_id,)).fetchone()[0]
     return {"total_documents": total, "processed_documents": processed,
             "quizzes_completed": q[0], "average_quiz_score": q[1], "summaries": summaries}
+
+
+# ---------- retention ----------
+
+def purge_expired(retention_days: int) -> int:
+    """Delete documents (with their pages, chunks, outputs and PDF files) older than the retention period.
+
+    Returns the number of documents removed. A value of 0 or less keeps everything.
+    """
+    if retention_days <= 0:
+        return 0
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=retention_days)).isoformat(timespec="seconds")
+    with connect() as c:
+        ids = [r["id"] for r in c.execute("SELECT id FROM documents WHERE created_at < ?", (cutoff,)).fetchall()]
+        if not ids:
+            return 0
+        c.execute("DELETE FROM activity WHERE doc_id IN (SELECT id FROM documents WHERE created_at < ?)", (cutoff,))
+        c.execute("DELETE FROM documents WHERE created_at < ?", (cutoff,))  # cascades to child tables
+    for doc_id in ids:
+        path = FILES_DIR / f"{doc_id}.pdf"
+        if path.exists():
+            path.unlink()
+    return len(ids)

@@ -5,12 +5,28 @@ import logging
 
 import streamlit as st
 
-from lunara import views
-from lunara.config import BASE_DIR, ensure_dirs
+from lunara import db, views
+from lunara.config import BASE_DIR, ensure_dirs, get_settings
 from lunara.theme import CSS, logo_html
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 ensure_dirs()
+
+
+@st.cache_resource
+def _purge_on_start() -> int:
+    """Run the retention purge once per server process, not on every page load."""
+    try:
+        removed = db.purge_expired(get_settings().retention_days)
+        if removed:
+            logging.getLogger("lunara").info("Retention: removed %d expired document(s).", removed)
+        return removed
+    except Exception:  # never block the app on a cleanup failure
+        logging.getLogger("lunara").exception("Retention purge failed.")
+        return 0
+
+
+_purge_on_start()
 
 FAVICON = BASE_DIR / "assets" / "favicon.png"
 st.set_page_config(

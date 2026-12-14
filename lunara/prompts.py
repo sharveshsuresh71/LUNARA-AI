@@ -58,3 +58,9 @@ def format_passages(chunks) -> tuple[str, dict[str, object]]:
         page = f"page {c.page_start}" if c.page_start else "pasted text (no page numbers)"
         lines.append(f"[{label} | {page}]\n{c.text}")
     return "\n\n".join(lines), lookup
+
+NOTES_SYSTEM = GROUNDING + (" Task: list the key facts in these passages, as short notes, so they can be "
+                            "combined into a summary of the whole document later. Use only what the passages say.")
+NOTES_SCHEMA = """{
+  "notes": ["string, one key fact, figure, definition or idea from the passages"]
+}"""

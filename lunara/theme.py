@@ -196,10 +196,27 @@ div[data-testid="stAlert"] { border-radius: 12px; }
 
 /* mobile */
 @media (max-width: 768px) {
-  .block-container { padding: 1rem .9rem 3rem .9rem; }
+  .block-container { padding: 1rem .9rem 3rem .9rem !important; }
   .hero-title { font-size: 1.9rem; }
-  h1 { font-size: 1.55rem !important; }
-  [data-testid="column"] { min-width: 100% !important; }
+  h1 { font-size: 1.55rem !important; line-height: 1.15; }
+  [data-testid="column"] { min-width: 100% !important; flex: 1 1 100% !important; }
+  [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; gap: .6rem !important; }
+  /* Touch targets: at least 44px tall, full width for primary actions */
+  .stButton > button, .stDownloadButton > button, [data-testid="stFormSubmitButton"] > button {
+    min-height: 44px; width: 100%; }
+  /* Stop iOS zooming into inputs: 16px minimum */
+  input, textarea, [data-baseweb="select"] div { font-size: 16px !important; }
+  /* Long quotes and file names wrap instead of overflowing */
+  .stMarkdown p, .stMarkdown li, .stMarkdown blockquote { overflow-wrap: anywhere; }
+  /* Wide tables and dataframes scroll sideways inside their own box, not the page */
+  [data-testid="stDataFrame"], [data-testid="stTable"], .stMarkdown table {
+    display: block; max-width: 100%; overflow-x: auto; }
+  .project-head { padding: 1rem; }
+  .project-head .doc-title { font-size: 1.3rem; }
+}
+@media (max-width: 480px) {
+  h1 { font-size: 1.35rem !important; }
+  .meta-grid { grid-template-columns: minmax(0,1fr); }
 }
 html, body { overflow-x: hidden; }
 """
