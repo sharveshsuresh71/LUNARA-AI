@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LUNARA AI</title>
+<meta name="description" content="Turn documents into summaries, source-verified answers and practice quizzes. Every answer is checked against your own document.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #eeeff2;
+  --silver: #d3d5db;
+  --cool: #9a9ba7;
+  --warm: #5d585b;
+  --dark: #1f1d1f;
+  --vig: #0e0d0f;
+  --line: rgba(238, 239, 242, .18);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) { }
+}
+html { overflow-x: hidden; font-size: clamp(12px, .6944vw, 16px); scroll-behavior: smooth; }
+@media (max-width: 1023px) { html { font-size: 13px; } }
+@media (max-width: 743px) { html { font-size: 12px; } }
+body {
+  margin: 0;
+  background: radial-gradient(ellipse 80% 60% at 70% 20%, #3b383b 0%, var(--dark) 55%, var(--vig) 100%);
+  background-color: var(--dark);
+  color: var(--ink);
+  font-family: "Exo 2", system-ui, -apple-system, sans-serif;
+  font-weight: 300;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  min-height: 100vh;
+}
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+
+/* progress */
+#progress { position: fixed; left: 0; top: 0; height: 1px; width: 0; background: var(--ink); z-index: 40; opacity: .6; }
+
+/* header */
+.frame { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+.frame > * { pointer-events: auto; }
+.logo { position: absolute; left: 2.6rem; top: 2.2rem; display: flex; align-items: center; gap: .9rem; }
+.logo .word { font-weight: 400; font-size: 1.05rem; letter-spacing: .26em; line-height: 1.15; text-transform: uppercase; }
+.logo .word span { color: var(--silver); opacity: .7; }
+.hairline { position: absolute; top: 2.85rem; left: 15rem; right: 14rem; height: 1px;
+  background: linear-gradient(90deg, rgba(238,239,242,0), rgba(238,239,242,.35) 12%, rgba(238,239,242,.35) 88%, rgba(238,239,242,.1)); }
+.topnav { position: absolute; right: 2.6rem; top: 1.9rem; display: flex; align-items: center; gap: 2.2rem; }
+.topnav a.link { font-size: .9rem; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; opacity: .85; transition: opacity .3s; }
+.topnav a.link:hover { opacity: 1; }
+.btn-open { display: inline-block; padding: .75rem 1.4rem; border-radius: 3rem; background: var(--ink); color: var(--dark); font-size: .8rem; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; transition: opacity .3s; }
+.btn-open:hover { opacity: .85; }
+.menu-btn { display: none; position: absolute; right: 1.6rem; top: 1.6rem; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: var(--ink); flex-direction: column; align-items: center; justify-content: center; gap: .3rem; }
+.menu-btn i { display: block; width: .95rem; height: 1.5px; background: var(--dark); }
+.menu { position: fixed; inset: 0; z-index: 30; background: rgba(31,29,31,.9); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity .5s cubic-bezier(.32,.02,0,1); }
+.menu.open { opacity: 1; pointer-events: auto; }
+.menu-links { display: flex; flex-direction: column; align-items: center; gap: 3rem; }
+.menu-links a { font-size: 1.2rem; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; }
+.menu-close { position: absolute; right: 1.6rem; top: 1.6rem; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: var(--ink); color: var(--dark); font-size: .9rem; }
+
+/* hero */
+main { position: relative; z-index: 1; }
+.hero { position: relative; overflow: hidden; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 9rem 2.6rem 6rem; box-sizing: border-box; }
+.hero-art { position: absolute; right: 8vw; top: 50%; transform: translateY(-50%); width: min(38vw, 44rem); aspect-ratio: 1; pointer-events: none; }
+.hero-art .ring { position: absolute; inset: 8%; border-radius: 50%; border: 1px solid rgba(238,239,242,.14); }
+.hero-art .ring.two { inset: 22%; border-color: rgba(238,239,242,.08); }
+.hero-art .disc { position: absolute; inset: 14%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #4a464a, #2a282b 60%, transparent 72%); opacity: .8; }
+.hero-art .moon { position: absolute; left: 22%; top: 34%; width: 58%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f4f5f7, #9a9ba7 60%, #5d585b 100%); box-shadow: 0 0 6rem rgba(238,239,242,.18); }
+.hero-art .moon::after { content: ""; position: absolute; left: 22%; top: -8%; width: 92%; height: 110%; border-radius: 50%; background: var(--dark); }
+.eyebrow { font-size: .85rem; font-weight: 500; letter-spacing: .32em; text-transform: uppercase; color: var(--silver); margin: 0 0 2rem; }
+h1 { font-weight: 300; font-size: 5.4rem; line-height: 1.04; letter-spacing: -.015em; margin: 0; max-width: 16ch; }
+h1 .dim { color: var(--silver); opacity: .75; }
+.lede { font-size: 1.3rem; line-height: 1.55; max-width: 34rem; color: var(--silver); margin: 2rem 0 0; }
+.ctas { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 2.6rem; }
+.pill { display: inline-block; padding: 1rem 2rem; border-radius: 3rem; border: 1px solid rgba(238,239,242,.6); font-size: .8rem; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; transition: background .3s, color .3s; }
+.pill:hover { background: var(--ink); color: var(--dark); }
+.pill.solid { background: var(--ink); color: var(--dark); border-color: var(--ink); }
+.pill.solid:hover { opacity: .85; background: var(--ink); color: var(--dark); }
+.scroll-cue { position: absolute; left: 50%; bottom: 2.6rem; transform: translateX(-50%); text-align: center; font-size: .75rem; font-weight: 500; letter-spacing: .3em; text-transform: uppercase; color: var(--silver); }
+.scroll-cue::after { content: ""; display: block; width: 1px; height: 2.2rem; margin: .8rem auto 0; background: linear-gradient(var(--ink), transparent); animation: rope 2.2s ease-in-out infinite; }
+@keyframes rope { 0% { transform: scaleY(0); transform-origin: top; } 50% { transform: scaleY(1); transform-origin: top; } 50.01% { transform-origin: bottom; } 100% { transform: scaleY(0); transform-origin: bottom; } }
+
+/* sections */
+section.block { position: relative; padding: 9rem 2.6rem; box-sizing: border-box; border-top: 1px solid var(--line); }
+.section-head { max-width: 46rem; }
+.section-head .kicker { font-size: .85rem; font-weight: 500; letter-spacing: .32em; text-transform: uppercase; color: var(--silver); margin: 0 0 1.2rem; }
+h2 { font-weight: 300; font-size: 4rem; line-height: 1.08; letter-spacing: -.012em; margin: 0; }
+h2 .dim { color: var(--silver); opacity: .75; }
+.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4rem; margin-top: 4.5rem; }
+.card { border: 1px solid var(--line); border-radius: 1.2rem; padding: 2.4rem 2.2rem; background: rgba(238,239,242,.025); }
+.card .num { font-size: .8rem; font-weight: 500; letter-spacing: .2em; color: var(--cool); }
+.card h3 { font-weight: 400; font-size: 1.6rem; margin: 1.4rem 0 .9rem; }
+.card p { margin: 0; font-size: 1.05rem; line-height: 1.6; color: var(--silver); }
+.proof { margin-top: 4.5rem; border: 1px solid var(--line); border-radius: 1.2rem; padding: 2.4rem 2.6rem; display: grid; grid-template-columns: 1.2fr 1fr; gap: 2.6rem; align-items: center; background: rgba(238,239,242,.025); }
+.proof .doc { font-size: .9rem; letter-spacing: .14em; text-transform: uppercase; color: var(--cool); }
+.proof .q { margin-top: 1rem; font-size: 1.1rem; line-height: 1.55; font-style: italic; color: var(--silver); border-left: 1px solid rgba(238,239,242,.35); padding-left: 1.2rem; }
+.proof .meta { font-size: .85rem; letter-spacing: .14em; text-transform: uppercase; color: var(--cool); margin-top: .9rem; }
+.badge { display: inline-block; padding: .4rem .9rem; border-radius: 3rem; border: 1px solid rgba(238,239,242,.5); font-size: .72rem; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; }
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.4rem; margin-top: 4.5rem; }
+.step { border-top: 1px solid var(--line); padding-top: 1.6rem; }
+.step .n { font-size: .8rem; font-weight: 500; letter-spacing: .2em; color: var(--cool); }
+.step h3 { font-weight: 400; font-size: 1.5rem; margin: .9rem 0 .7rem; }
+.step p { margin: 0; font-size: 1.02rem; line-height: 1.6; color: var(--silver); }
+.privacy-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4rem; margin-top: 4.5rem; }
+.privacy-grid .card h3 { margin-top: 0; font-size: 1.3rem; }
+.privacy-grid ul { margin: 0; padding-left: 1.1rem; font-size: 1.02rem; line-height: 1.7; color: var(--silver); }
+.privacy-note { margin-top: 2rem; font-size: 1rem; color: var(--cool); letter-spacing: .02em; }
+.cta { text-align: center; padding: 10rem 2.6rem 8rem; }
+.cta h2 { font-size: 4.6rem; }
+.cta .lede { margin: 1.6rem auto 0; text-align: center; }
+.cta .ctas { justify-content: center; }
+.cta .fine { margin-top: 1.6rem; font-size: .9rem; letter-spacing: .14em; text-transform: uppercase; color: var(--cool); }
+footer { border-top: 1px solid var(--line); padding: 2rem 2.6rem; display: flex; justify-content: space-between; gap: 1rem; font-size: .85rem; letter-spacing: .08em; color: var(--cool); }
+
+/* reveal */
+.reveal { opacity: 0; transform: translateY(30px); transition: opacity 1s cubic-bezier(.32,.02,0,1), transform 1s cubic-bezier(.32,.02,0,1); }
+.reveal.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .scroll-cue::after { animation: none; }
+  html { scroll-behavior: auto; }
+}
+
+/* tablet */
+@media (max-width: 1023px) {
+  .hairline { left: 13rem; right: 9rem; }
+  .topnav a.link { display: none; }
+  h1 { font-size: 4.4rem; }
+  h2 { font-size: 3.4rem; }
+  .hero-art { width: 56vw; right: -8vw; opacity: .7; }
+  .features { grid-template-columns: 1fr; }
+  .steps { grid-template-columns: 1fr 1fr; }
+}
+/* phone */
+@media (max-width: 743px) {
+  .logo { left: 1.6rem; top: 1.6rem; }
+  .logo .word { font-size: .9rem; }
+  .hairline, .topnav { display: none; }
+  .menu-btn { display: flex; }
+  .hero { padding: 7.5rem 1.6rem 6rem; }
+  .hero-art { width: 80vw; right: -20vw; top: 22%; transform: none; opacity: .5; }
+  h1 { font-size: 2.8rem; }
+  h2 { font-size: 2.3rem; }
+  .cta h2 { font-size: 2.6rem; }
+  .lede { font-size: 1.1rem; }
+  section.block { padding: 6rem 1.6rem; }
+  .proof { grid-template-columns: 1fr; padding: 1.8rem; }
+  .steps, .privacy-grid { grid-template-columns: 1fr; }
+  .pill { padding: .9rem 1.4rem; }
+  .cta { padding: 6rem 1.6rem; }
+  footer { padding: 1.6rem; flex-direction: column; }
+  .scroll-cue { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div id="progress" aria-hidden="true"></div>
+
+<header class="frame">
+  <a class="logo" href="#top" aria-label="LUNARA AI home">
+    <svg width="19" height="30" viewBox="0 0 19 30" fill="none" stroke="#eeeff2" stroke-width="1.4" aria-hidden="true">
+      <path d="M9.5 1 C15 7 16 16 9.5 29 C3 16 4 7 9.5 1 Z"/><path d="M9.5 3 V29"/><path d="M9.5 12 L15 9 M9.5 17 L14 15 M9.5 22 L12 20"/>
+    </svg>
+    <span class="word">LUNARA <span>AI</span></span>
+  </a>
+  <div class="hairline" aria-hidden="true"></div>
+  <nav class="topnav" aria-label="Primary">
+    <a class="link" href="#features">Features</a>
+    <a class="link" href="#how">How it works</a>
+    <a class="link" href="#privacy">Privacy</a>
+    <a class="btn-open" href="#cta" data-app-link>Open the app</a>
+  </nav>
+  <button class="menu-btn" id="menuOpen" aria-label="Open menu"><i></i><i></i><i></i></button>
+</header>
+
+<div class="menu" id="menu" role="dialog" aria-label="Menu">
+  <button class="menu-close" id="menuClose" aria-label="Close menu">✕</button>
+  <nav class="menu-links">
+    <a href="#features">Features</a>
+    <a href="#how">How it works</a>
+    <a href="#privacy">Privacy</a>
+    <a href="#cta" data-app-link>Open the app</a>
+  </nav>
+</div>
+
+<main id="top">
+  <section class="hero">
+    <div class="hero-art" aria-hidden="true">
+      <div class="disc"></div>
+      <div class="ring"></div>
+      <div class="ring two"></div>
+      <div class="moon"></div>
+    </div>
+    <p class="eyebrow reveal in">Turn documents into knowledge. Learn beyond limits.</p>
+    <h1 class="reveal in">Your knowledge, <span class="dim">illuminated.</span></h1>
+    <p class="lede reveal in">Transform your documents into summaries, trusted answers, and personalised practice sessions.</p>
+    <div class="ctas reveal in">
+      <a class="pill solid" href="#cta" data-app-link>Upload your first document</a>
+      <a class="pill" href="#features">Explore features</a>
+    </div>
+    <div class="scroll-cue" aria-hidden="true">Scroll</div>
+  </section>
+
+  <section class="block" id="features">
+    <div class="section-head reveal">
+      <p class="kicker">Features</p>
+      <h2>Study smarter, <span class="dim">with proof.</span></h2>
+      <p class="lede">LUNARA reads your material first, then helps you learn from it.</p>
+    </div>
+    <div class="features">
+      <article class="card reveal">
+        <span class="num">01</span>
+        <h3>Structured summaries</h3>
+        <p>An overview, five key takeaways, important concepts, definitions, facts and revision notes.</p>
+      </article>
+      <article class="card reveal">
+        <span class="num">02</span>
+        <h3>Source-verified answers</h3>
+        <p>Each answer shows the exact passage from your document and its page. Quotes that cannot be found are removed.</p>
+      </article>
+      <article class="card reveal">
+        <span class="num">03</span>
+        <h3>Practice quizzes</h3>
+        <p>Five multiple-choice questions built only from your document, each with an explanation and its source.</p>
+      </article>
+    </div>
+    <div class="proof reveal">
+      <div>
+        <p class="doc">Biology Notes.pdf</p>
+        <p class="q">"Photosynthesis is the process through which green plants use sunlight to produce food."</p>
+        <p class="meta">Page 4 · Quote found in document</p>
+      </div>
+      <div>
+        <p class="doc">Ask LUNARA</p>
+        <p class="q" style="font-style:normal;color:var(--ink)">What is photosynthesis?</p>
+        <p class="meta" style="margin-top:1.4rem">Photosynthesis is how green plants use sunlight to make food.</p>
+        <p style="margin-top:1rem"><span class="badge">Verified</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="how">
+    <div class="section-head reveal">
+      <p class="kicker">How it works</p>
+      <h2>From upload to <span class="dim">understanding.</span></h2>
+    </div>
+    <div class="steps">
+      <div class="step reveal"><span class="n">01</span><h3>Upload</h3><p>Add a PDF or paste your notes. Scanned pages need OCR first.</p></div>
+      <div class="step reveal"><span class="n">02</span><h3>Read</h3><p>LUNARA keeps every page number and splits the text into passages.</p></div>
+      <div class="step reveal"><span class="n">03</span><h3>Ask or practise</h3><p>Get a summary, ask questions, or take a five-question quiz.</p></div>
+      <div class="step reveal"><span class="n">04</span><h3>Export</h3><p>Download your summary, key points, quizzes and answer history as Markdown.</p></div>
+    </div>
+  </section>
+
+  <section class="block" id="privacy">
+    <div class="section-head reveal">
+      <p class="kicker">Privacy</p>
+      <h2>Your documents <span class="dim">stay yours.</span></h2>
+    </div>
+    <div class="privacy-grid">
+      <div class="card reveal">
+        <h3>What we store</h3>
+        <ul>
+          <li>Your uploaded document, its extracted text and the summaries and quizzes you generate.</li>
+          <li>Your chat history for each document.</li>
+        </ul>
+      </div>
+      <div class="card reveal">
+        <h3>What we don't do</h3>
+        <ul>
+          <li>Document text is not written to application logs.</li>
+          <li>Text is sent to your chosen AI provider only to create a summary, answer or quiz.</li>
+          <li>You can delete any document, and everything generated from it, at any time.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="privacy-note reveal">LUNARA has no user accounts yet. Keep your workspace link private.</p>
+  </section>
+
+  <section class="cta block" id="cta">
+    <div class="reveal">
+      <p class="kicker" style="font-size:.85rem;font-weight:500;letter-spacing:.32em;text-transform:uppercase;color:var(--silver);margin:0 0 1.2rem">Ready when you are</p>
+      <h2>Start with <span class="dim">one document.</span></h2>
+      <p class="lede">Free to start. Upload a PDF or paste your notes and see your first verified answer in minutes.</p>
+      <div class="ctas">
+        <a class="pill solid" href="#cta" data-app-link>Upload your first document</a>
+      </div>
+      <p class="fine">No card needed · Cancel anytime</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>© LUNARA AI</span>
+  <span>Turn documents into knowledge. Learn beyond limits.</span>
+</footer>
+
+<script>
+/* Set the Streamlit app address here once it is deployed. Keys never go in this file. */
+const APP_URL = "";
+document.querySelectorAll("[data-app-link]").forEach((a) => {
+  if (APP_URL) { a.href = APP_URL; a.target = "_blank"; a.rel = "noopener"; }
+});
+
+const bar = document.getElementById("progress");
+function updateProgress() {
+  const max = document.documentElement.scrollHeight - innerHeight;
+  bar.style.width = (max > 0 ? (scrollY / max) * 100 : 0) + "%";
+}
+addEventListener("scroll", updateProgress, { passive: true });
+updateProgress();
+
+const io = new IntersectionObserver((entries) => {
+  entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+}, { threshold: 0.15 });
+document.querySelectorAll(".reveal:not(.in)").forEach((el) => io.observe(el));
+
+const menu = document.getElementById("menu");
+document.getElementById("menuOpen").addEventListener("click", () => menu.classList.add("open"));
+document.getElementById("menuClose").addEventListener("click", () => menu.classList.remove("open"));
+menu.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => menu.classList.remove("open")));
+</script>
+</body>
+</html>
