@@ -340,7 +340,8 @@ function prepBird(gltf, owl = false) {
     const a = g.attributes[name];
     if (a.array instanceof Float32Array) continue;
     const f = new Float32Array(a.count * a.itemSize);
-    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * a.itemSize + k] = a.getComponent(i, k);
+    const comp = (i, k) => (k === 0 ? a.getX(i) : k === 1 ? a.getY(i) : k === 2 ? a.getZ(i) : a.getW(i));
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * a.itemSize + k] = comp(i, k);
     g.setAttribute(name, new THREE.BufferAttribute(f, a.itemSize));
   }
   if (owl) { g.rotateX(Math.PI / 2); g.rotateY(Math.PI / 2); }
