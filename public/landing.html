@@ -7,7 +7,7 @@
 <meta name="description" content="LUNARA AI turns your study PDFs into summaries, source-checked answers and practice quizzes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.js" } }
 </script>
@@ -16,11 +16,11 @@
 <script src="./vendor/gsap/CustomEase.min.js"></script>
 <script src="./vendor/lenis/lenis.min.js"></script>
 <style>
-:root{--ink:#eeeff2;--silver:#d3d5db;--cool:#9a9ba7;--warm:#5d585b;--dark:#1f1d1f;--vig:#0e0d0f}
+:root{--ink:#F8F6FC;--silver:#E6E0F2;--cool:#A7A0B6;--warm:#5d585b;--dark:#100D19;--vig:#0e0d0f;--lav:#BCA8EF;--purple:#8F6FE0}
 html{font-size:clamp(12px,.6944vw,16px)}
 @media (max-width:1023px){html{font-size:13px}}
 @media (max-width:743px){html{font-size:12px}}
-html,body{margin:0;background:var(--dark);color:var(--ink);font-family:"Exo 2",system-ui,sans-serif;font-weight:300;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+html,body{margin:0;background:var(--dark);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-weight:300;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 html.locked{overflow:hidden}
@@ -37,8 +37,8 @@ html.locked{overflow:hidden}
 #stage{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;display:block}
 #frame{position:fixed;inset:0;z-index:20;pointer-events:none}
 .logo{position:absolute;left:2.6rem;top:2.2rem;display:flex;align-items:center;gap:.9rem}
-.logo .word{font-weight:400;font-size:1.05rem;letter-spacing:.26em;line-height:1.15;text-transform:uppercase}
-.hair{position:absolute;left:15rem;right:6.4rem;top:2.85rem;height:1px;background:linear-gradient(90deg,rgba(238,239,242,0),rgba(238,239,242,.35) 12%,rgba(238,239,242,.35) 88%,rgba(238,239,242,.1))}
+.logo .word{font-weight:700;font-size:1.05rem;letter-spacing:.2em;line-height:1.15;text-transform:uppercase;color:#F8F6FC}.logo .word b{color:#BCA8EF;font-weight:700}
+.hair{position:absolute;left:15rem;right:6.4rem;top:2.85rem;height:1px;background:linear-gradient(90deg,rgba(188,168,239,0),rgba(188,168,239,.5) 12%,rgba(188,168,239,.5) 88%,rgba(188,168,239,.1))}
 .vnav{position:absolute;left:2.6rem;top:7.4rem;display:flex;flex-direction:column;gap:1.25rem;pointer-events:auto}
 .vnav a,.menu-links a{font-size:.92rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase;opacity:.85;transition:opacity .3s}
 .vnav a:hover,.menu-links a:hover{opacity:1}
@@ -58,13 +58,13 @@ html.locked{overflow:hidden}
 .prompt::after{content:"";display:block;width:1px;height:2.2rem;margin:.8rem auto 0;background:linear-gradient(var(--ink),transparent);animation:rope 2.2s ease-in-out infinite}
 @keyframes rope{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}50.01%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
 .blk{position:absolute;opacity:0;visibility:hidden;text-shadow:0 1px 2px rgba(0,0,0,.35),0 0 2.2rem rgba(20,19,21,.6)}
-.blk h2{font-weight:300;font-size:4.4rem;line-height:1.08;letter-spacing:-.012em;margin:0}
-.blk p{margin:0;font-size:1.15rem;line-height:1.55;max-width:31rem;opacity:.9}
-.kicker{font-size:.85rem;font-weight:500;letter-spacing:.32em;text-transform:uppercase;margin:0 0 1rem}
+.blk h2{font-weight:600;font-size:4.4rem;line-height:1.08;letter-spacing:-.012em;margin:0}
+.blk p{margin:0;font-size:1.15rem;line-height:1.6;max-width:31rem;color:#E6E0F2;opacity:1}
+.kicker{font-size:.8rem;font-weight:600;letter-spacing:.3em;text-transform:uppercase;margin:0 0 1rem;color:#BCA8EF}
 .sub{font-size:1.5rem;margin:.6rem 0 0}
 .pills{display:flex;gap:.9rem;flex-wrap:wrap;margin-top:1.5rem}
-.pill{display:inline-block;padding:.9rem 1.5rem;border:1px solid rgba(238,239,242,.6);border-radius:3rem;font-size:.8rem;font-weight:500;letter-spacing:.2em;text-transform:uppercase;transition:background .3s,color .3s;pointer-events:auto}
-.pill:hover{background:var(--ink);color:var(--dark)}
+.pill{display:inline-block;padding:.9rem 1.5rem;background:#8F6FE0;border:1px solid #8F6FE0;color:#fff;border-radius:3rem;font-size:.8rem;font-weight:500;letter-spacing:.2em;text-transform:uppercase;transition:background .3s,color .3s;pointer-events:auto}
+.pill:hover{background:var(--purple);border-color:var(--purple);color:#fff}
 .blk .l{display:block;overflow:hidden}
 .blk .l>span{display:inline-block}
 .mag{position:absolute;left:25%;bottom:16.5rem;width:0;height:0;opacity:0;visibility:hidden}
@@ -103,10 +103,8 @@ html.locked{overflow:hidden}
 
 <div id="frame">
   <div class="logo">
-    <svg width="28" height="36" viewBox="0 0 28 36" aria-hidden="true" fill="none" stroke="#eeeff2" stroke-width="1.4">
-      <path d="M14 2 L24 14 L14 34 L4 14 Z"/><path d="M14 2 V34 M4 14 H24"/>
-    </svg>
-    <div class="word">LUNARA<br>AI</div>
+    <svg width="30" height="36" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E6E0F2"/><stop offset=".5" stop-color="#BCA8EF"/><stop offset="1" stop-color="#8060C9"/></linearGradient></defs><path d="M32 4 L54 20 L48 52 L32 60 L16 52 L10 20 Z" fill="url(#lg)"/><path d="M38 17 A15 15 0 1 0 47 40 A12 12 0 1 1 38 17 Z" fill="#F8F6FC"/></svg>
+    <div class="word">LUNARA<br><b>AI</b></div>
   </div>
   <div class="hair"></div>
   <nav class="vnav">
@@ -340,26 +338,37 @@ function birdFallback() {
 }
 
 /* ---------- petals: realistic procedural flower petals (replaces bird models) ---------- */
-const PETAL_COLORS = ["#f7b3c7", "#fbe1ea", "#ee8fb1", "#f9d3de", "#cdb0f0", "#ffd98a", "#fff6f0", "#f59bb9"];
+const PETAL_COLORS = ["#f3eeff", "#e9e0ff", "#dccbff", "#f8f4ff", "#d3c0fb", "#eee6ff", "#cdb8f5", "#e2d6ff"];
 function petalGeometry() {
-  const seg = 14, rad = 8, pos = [], idx = [];
+  // Realistic petal: obovate outline with a soft notch at the tip, cupped centre,
+  // curled edges, and a colour gradient from a deep violet base to a pale tip.
+  const seg = 18, rad = 10, pos = [], col = [], idx = [];
+  const base = new THREE.Color("#a58cf0"), mid = new THREE.Color("#c9b6f7"), tip = new THREE.Color("#f7f3ff");
+  const c = new THREE.Color();
   for (let i = 0; i <= seg; i++) {
     const u = i / seg;
-    const width = 0.5 * Math.sin(Math.PI * Math.pow(u, 0.7)) * (1 - 0.18 * u); // rounded petal outline, broader toward the tip
+    const outline = Math.pow(Math.sin(Math.PI * Math.pow(u, 0.62)), 0.85);
+    const notch = 1 - 0.22 * Math.pow(u, 6);
+    const width = 0.36 * outline * notch;
     for (let j = 0; j <= rad; j++) {
       const v = -1 + (2 * j) / rad;
-      const x = u - 0.5;                       // centred on the origin along X
-      const z = v * width;                     // across the petal (wing axis Z)
-      const cup = 0.09 * (1 - v * v) * Math.sin(Math.PI * u) + 0.05 * v * v * u; // cupped, with curled edges
+      const x = u - 0.5;
+      const z = v * width;
+      const cup = 0.16 * (1 - v * v) * Math.sin(Math.PI * u) * 0.9 + 0.06 * v * v * u * u;
       pos.push(x, cup, z);
+      const k = Math.pow(u, 1.4);
+      c.copy(base).lerp(mid, Math.min(1, k * 1.2)).lerp(tip, Math.max(0, (k - 0.55) / 0.45) * 0.85);
+      const vein = 0.94 + 0.06 * Math.cos(v * 9.0);
+      col.push(c.r * vein, c.g * vein, c.b * vein);
     }
   }
   for (let i = 0; i < seg; i++) for (let j = 0; j < rad; j++) {
-    const a = i * (rad + 1) + j, b = a + 1, c = a + (rad + 1), d = c + 1;
-    idx.push(a, c, b, b, c, d);
+    const a = i * (rad + 1) + j, b = a + 1, cc = a + (rad + 1), d = cc + 1;
+    idx.push(a, cc, b, b, cc, d);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
@@ -372,7 +381,7 @@ function paintPetals(mesh, n) {
 
 /* ---------- flap shader (spec section 6) ---------- */
 function flapMaterial(base, uniforms) {
-  const mat = new THREE.MeshLambertMaterial({ map: base.map, color: 0xffffff, emissive: base.emissive || 0x1a0f14, side: THREE.DoubleSide, fog: true, transparent: !!base.transparent, opacity: base.opacity ?? 1 });
+  const mat = new THREE.MeshLambertMaterial({ map: base.map, vertexColors: true, color: 0xffffff, emissive: base.emissive || 0x1a0f14, side: THREE.DoubleSide, fog: true, transparent: !!base.transparent, opacity: base.opacity ?? 1 });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uniforms.uTime; sh.uniforms.uFlapAmp = { value: uniforms.amp }; sh.uniforms.uFlapFreq = { value: uniforms.freq };
     sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>
