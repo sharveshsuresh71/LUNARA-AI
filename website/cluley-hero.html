@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cluley — Sugar-free mints</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@1,62..125,900&family=DM+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<style>
+:root { --cream:#fff5ea; --ink:#2b1014; --sticker:#3a0b10; --c1:#ffcdc9; --c2:#f0847c; --sb:0px; }
+html, body { height:100%; margin:0; overflow:hidden; touch-action:none; -webkit-font-smoothing:antialiased;
+  background:var(--c2); font:500 15px/1.4 "DM Sans", system-ui, sans-serif; color:var(--ink); }
+html { transition: background-color .2s; }
+.bg, .flood { position:fixed; inset:0; background:radial-gradient(120% 120% at 8% 0%, var(--c1) 0%, var(--c2) 78%); }
+.flood { clip-path: circle(0px at 50% 50%); pointer-events:none; }
+.grain { position:fixed; inset:0; pointer-events:none; opacity:.06; mix-blend-mode:multiply; background-size:160px 160px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.stage { position:fixed; left:0; top:0; transform-origin:0 0; width:1344px; height:752px; }
+.art { position:absolute; left:0; top:0; width:0; height:0; transform-origin:0 0; opacity:0; }
+.p { position:absolute; }
+.f { position:absolute; inset:0; }
+.f > * { width:100%; height:100%; display:block; }
+.f > img { object-fit:contain; }
+.hw { position:absolute; width:0; height:0; }
+.hl { position:absolute; left:0; top:0; margin:0; width:max-content; font-family:Archivo, "Arial Black", sans-serif;
+  font-style:italic; font-weight:900; font-variation-settings:"wdth" 74; font-size:166px; line-height:.88;
+  letter-spacing:-.02em; text-transform:uppercase; color:var(--cream); white-space:nowrap; transform:rotate(-9.5deg); transform-origin:0 0; }
+.ln { display:block; overflow:hidden; padding:.09em .12em .02em .02em; margin:-.09em -.12em -.02em -.02em; }
+.ln.ind { margin-left:calc(.26em - .12em); }
+.ch { display:inline-block; transform-origin:50% 100%; }
+.sticker { position:relative; width:100%; height:100%; }
+.sticker svg { position:absolute; inset:0; width:100%; height:100%; }
+.sticker .st { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center;
+  font-family:Archivo, "Arial Black", sans-serif; font-style:italic; font-weight:900; font-variation-settings:"wdth" 100;
+  font-size:22px; line-height:.92; text-transform:uppercase; color:var(--cream); transform:rotate(-6deg); }
+
+/* UI (design px, wide layout) */
+.ui { position:absolute; inset:0; pointer-events:none; }
+.ui > * { pointer-events:auto; }
+button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; }
+button:focus-visible, a:focus-visible { outline:2px solid var(--ink); outline-offset:3px; border-radius:8px; }
+#logo { position:absolute; left:55px; top:15px; width:187px; height:50px; display:block; }
+#logo canvas { width:100%; height:100%; display:block; }
+#nav { position:absolute; left:519px; top:34px; display:flex; gap:47px; }
+#nav a { position:relative; font:700 15.5px/1 "DM Sans", system-ui, sans-serif; color:var(--ink); text-decoration:none; padding-bottom:10px; letter-spacing:-.01em; }
+#nav a svg { position:absolute; left:0; bottom:0; width:100%; height:7px; opacity:0; transition:opacity .3s; }
+#nav a:hover svg, #nav a.on svg { opacity:1; }
+.pill { position:absolute; display:flex; align-items:center; justify-content:center; gap:10px; background:var(--cream); color:var(--ink); border-radius:99px; font-weight:800; font-size:16px; }
+#tinpill { right:83px; top:16px; width:166px; height:53px; font-size:15.5px; }
+#tinpill .ico { width:24px; height:24px; }
+#tinpill:hover { transform:scale(1.04); transition:transform .4s cubic-bezier(.2,.7,.1,1); }
+#count { min-width:28px; height:28px; border-radius:99px; background:var(--ink); color:var(--cream); font-size:13px; display:flex; align-items:center; justify-content:center; padding:0 7px; }
+#label { position:absolute; left:56px; top:94px; display:flex; align-items:center; gap:12px; font-weight:800; font-size:11.5px; letter-spacing:.17em; text-transform:uppercase; }
+#label .rule { width:32px; height:1.5px; background:var(--ink); }
+#desc { position:absolute; left:56px; bottom:105px; width:360px; }
+#desc p { margin:0; height:44px; font-size:15.5px; line-height:1.42; font-weight:500; }
+#ingr { display:inline-block; margin-top:13px; font-weight:800; font-size:14px; color:var(--ink); text-decoration:underline; text-underline-offset:4px; text-decoration-thickness:1.5px; }
+#ingr + span { margin-left:12px; font-weight:800; }
+#controls { position:absolute; left:56px; bottom:25px; display:flex; gap:16px; }
+#qty { width:124px; height:53px; justify-content:space-between; padding:0 18px; }
+#qty button { width:26px; height:26px; display:flex; align-items:center; justify-content:center; font-size:24px; line-height:1; transition:transform .15s; }
+#qty button:active { transform:scale(.8); }
+#qnum { display:inline-block; }
+#add { height:53px; padding:0 30px; gap:14px; cursor:pointer; transition:transform .4s cubic-bezier(.2,.7,.1,1), background-color .4s, color .4s; }
+#add:hover { background:var(--ink); color:var(--cream); transform:translateY(-2px); }
+#add:active { transform:scale(.96); }
+#add .div { width:1.5px; height:20px; background:currentColor; opacity:.6; }
+#sel { position:absolute; right:34px; top:216px; width:73px; display:flex; flex-direction:column; gap:5px; }
+#sel button { position:relative; width:73px; height:68px; display:flex; align-items:center; justify-content:center; }
+#sel button canvas { width:100%; height:100%; display:block; filter:saturate(.85); transition:transform .4s cubic-bezier(.2,.7,.1,1), filter .4s; }
+#sel button:hover canvas { transform:scale(1.1) rotate(-6deg); }
+#sel button.on canvas { transform:scale(1.18); filter:none; }
+#sel button .dot { position:absolute; left:-10px; top:50%; width:5px; height:5px; margin-top:-2.5px; border-radius:99px; background:var(--ink); transform:scale(0); transition:transform .4s cubic-bezier(.2,.7,.1,1); }
+#sel button.on .dot { transform:scale(1); }
+.arrow { position:absolute; right:51px; width:42px; height:42px; border-radius:99px; border:1.6px solid var(--ink); display:flex; align-items:center; justify-content:center; transition:background-color .3s, color .3s, transform .2s; }
+.arrow svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.arrow:hover { background:var(--ink); color:var(--cream); }
+.arrow:active { transform:scale(.9); }
+#up { top:171px; } #down { top:583px; }
+#fly-layer { position:fixed; inset:0; pointer-events:none; overflow:hidden; }
+.fly { position:fixed; left:0; top:0; width:64px; pointer-events:none; }
+.fly canvas { width:100%; height:auto; display:block; }
+
+/* Phone layout */
+.m #nav, .m .arrow, .m #ingr, .m #ingr + span { display:none; }
+.m #logo { left:22px; top:20px; width:128px; height:34px; }
+.m #tinpill { right:20px; top:14px; width:auto; height:46px; padding:0 12px 0 14px; font-size:0; gap:0; }
+.m #tinpill .lbl { display:none; }
+.m #tinpill .ico { width:24px; height:24px; }
+.m #tinpill #count { margin-left:10px; font-size:13px; }
+.m #label { left:24px; top:84px; font-size:10.5px; gap:10px; }
+.m #desc { left:24px; bottom:calc(150px + var(--sb)); width:290px; }
+.m #desc p { height:58px; font-size:14px; line-height:1.38; }
+.m #sel { left:20px; right:auto; top:auto; bottom:calc(84px + var(--sb)); width:auto; flex-direction:row; gap:4px; }
+.m #sel button { width:52px; height:48px; }
+.m #sel button .dot { left:50%; top:auto; bottom:-6px; margin:0 0 0 -2.5px; }
+.m #controls { left:24px; right:24px; bottom:calc(20px + var(--sb)); gap:12px; }
+.m #qty { width:118px; height:52px; }
+.m #add { flex:1; height:52px; justify-content:center; }
+.m #add .div { display:none; }
+.m #add .price { display:none; }
+
+/* Accessibility */
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+@media (prefers-reduced-motion: reduce) {
+  html { transition:none; }
+  .fly { display:none; }
+}
+</style>
+</head>
+<body>
+<div class="bg" id="base"></div>
+<div class="flood" id="flood"></div>
+<div class="grain" aria-hidden="true"></div>
+
+<main class="stage" id="stage">
+  <div class="art" id="art" aria-hidden="true"></div>
+
+  <div class="ui">
+    <a id="logo" href="#" aria-label="Cluley"></a>
+
+    <nav id="nav" aria-label="Primary">
+      <a href="#" class="on">Flavours<svg viewBox="0 0 68 7" preserveAspectRatio="none"><path d="M1 4c5-5 8 5 13 0s8 5 13 0 8 5 13 0 8 5 13 0 8 5 13 0" fill="none" stroke="#2b1014" stroke-width="1.8" stroke-linecap="round"/></svg></a>
+      <a href="#">Our story<svg viewBox="0 0 68 7" preserveAspectRatio="none"><path d="M1 4c5-5 8 5 13 0s8 5 13 0 8 5 13 0 8 5 13 0 8 5 13 0" fill="none" stroke="#2b1014" stroke-width="1.8" stroke-linecap="round"/></svg></a>
+      <a href="#">Delivery<svg viewBox="0 0 68 7" preserveAspectRatio="none"><path d="M1 4c5-5 8 5 13 0s8 5 13 0 8 5 13 0 8 5 13 0 8 5 13 0" fill="none" stroke="#2b1014" stroke-width="1.8" stroke-linecap="round"/></svg></a>
+    </nav>
+
+    <button class="pill" id="tinpill" aria-label="My tin, items in tin">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#2b1014" stroke-width="1.7" stroke-linejoin="round"><path d="M3 8l9-4 9 4-9 4-9-4z"/><path d="M3 8v8l9 4 9-4V8"/><path d="M12 12v8"/></svg>
+      <span class="lbl">My tin</span>
+      <span id="count">0</span>
+    </button>
+
+    <div id="label">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l2.6 8.4L23 12l-8.4 2.6L12 23l-2.6-8.4L1 12l8.4-2.6z" fill="#2b1014"/></svg>
+      <span>SUGAR-FREE MINTS</span>
+      <span class="rule"></span>
+      <span id="idx">01 / 05</span>
+    </div>
+
+    <div id="desc">
+      <p id="desc-text"></p>
+      <a id="ingr" href="#">Ingredients &amp; nutrition</a><span>+</span>
+    </div>
+
+    <div id="controls">
+      <div class="pill" id="qty">
+        <button id="dec" aria-label="Fewer">−</button>
+        <span id="qnum" aria-live="polite">1</span>
+        <button id="inc" aria-label="More">+</button>
+      </div>
+      <button class="pill" id="add"><span>Add to tin</span><span class="div"></span><span class="price" id="price">£2.90</span></button>
+    </div>
+
+    <div id="sel" role="group" aria-label="Flavours"></div>
+
+    <button class="arrow" id="up" aria-label="Previous flavour"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg></button>
+    <button class="arrow" id="down" aria-label="Next flavour"><svg viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg></button>
+  </div>
+</main>
+
+<div id="fly-layer"></div>
+
+<script>
+/* ---------- assets (exact URLs from the brief) ---------- */
+const SHEET = [
+  "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd2ol7oe51mr4n9.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2F7a34f458-876c-4863-94cc-d36c060442f5.png&w=1818&q=90",
+  "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd2ol7oe51mr4n9.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2F6aaedd1c-2375-4f7b-a427-f1d24107dbd8.png&w=1818&q=90",
+  "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd2ol7oe51mr4n9.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2F3e570240-8bdf-4c25-aa9d-319d2de39b45.png&w=1818&q=90",
+  "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd2ol7oe51mr4n9.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2F1a3769d1-1294-4b73-9b03-d65050f39a0c.png&w=1818&q=90",
+  "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd2ol7oe51mr4n9.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fe3fba32c-73de-485a-a7e3-a266e89c767f.png&w=1818&q=90"
+];
+const LID = [
+  "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261213_094127_b4cc5119-c6f1-49e2-b482-68c2d89dfd44.png&w=1000&q=90",
+  "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261213_094128_c4e528b0-0349-4541-957a-956b02d0d4bd.png&w=1000&q=90",
+  "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261213_094129_741f134b-ca51-4251-afbc-1acb354dc0d2.png&w=1000&q=90",
+  "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261213_094129_ad0376f9-227d-4c20-98a9-ccb6607b20eb.png&w=1000&q=90",
+  "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261213_094128_35d4514d-59c8-4964-bee4-d8adc44cfd6b.png&w=1000&q=90"
+];
+const FRUIT_URL = [
+  null,
+  "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261213_094126_e915152a-dc9e-4c6c-9a0b-0216eb1ec3f7.png&w=900&q=90",
+  "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261213_094128_c4b242c8-5da4-437f-a297-96c07f7e0b03.png&w=900&q=90",
+  "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261213_094127_f4755a31-ea87-44f7-bc99-cc355b82dd9e.png&w=900&q=90",
+  "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261213_094226_629140f2-b329-4c07-9bee-44de323f88c7.png&w=900&q=90"
+];
+
+/* ---------- crops inside each sheet (sheet is 1818 px wide) ---------- */
+const CROP = {
+  splash: [0, 0, 1818, 1130],
+  tin: [0, 1138, 963, 1188],
+  mint: [[971,1138,253,268],[1232,1138,264,210],[1504,1138,263,515],[971,1661,252,272],[1231,1661,261,261],
+         [1500,1661,259,223],[971,1941,251,209],[1230,1941,256,207],[1494,1941,167,211],[971,2160,235,195]],
+  fruit: [971, 2363, 672, 750],
+  logo: [0, 3121, 561, 150],
+  seed: [[569,3121,92,85],[669,3121,124,73],[801,3121,54,47],[863,3121,87,93],[958,3121,103,91]],
+  sel: [[1069,3121,219,196],[1296,3121,219,197],[1523,3121,219,198],[0,3327,219,200],[227,3327,219,201]]
+};
+
+/* ---------- stage geometry (design px) ---------- */
+const MINT_POS = [[778.7,434,84.3,89.3],[581,578,88,70],[697,458.7,87.7,171.7],[521.7,492,84,90.7],[601.3,356.7,87,87],
+                  [476.3,370,86.3,74.3],[519,252.7,83.7,69.7],[337.3,394.3,85.3,69],[353,317.7,55.7,70.3],[180,251,78.3,65]];
+const SEED_POS = [[598,184.7,30.7,28.3],[845.3,307.3,41.3,24.3],[267,432,18,15.7],[289,438.7,29,31],[432,505.7,34.3,30.3]];
+const MOUTH = [800, 500];
+
+/* ---------- flavours ---------- */
+const FLAVOURS = [
+  { head:["WATER","MELON"], c1:"#ffcdc9", c2:"#f0847c", ink:"#fff5ea", st:["ZERO","SUGAR"], fr:[617,102,224,250],
+    d:"Juicy watermelon, a cool mint finish and absolutely no sugar. 50 mints in a pocket tin." },
+  { head:["SOUR","LEMON"], c1:"#ffe680", c2:"#ffc21f", ink:"#fff9ee", st:["EXTRA","ZING"], fr:[610,96,240,240],
+    d:"Sharp Sicilian lemon with an icy mint snap and absolutely no sugar. 50 mints in a pocket tin." },
+  { head:["COOL","MINT"], c1:"#d3f7e3", c2:"#5fcf9c", ink:"#fff5ea", st:["ICE","COLD"], fr:[606,86,250,250],
+    d:"Garden mint, a blast of menthol and absolutely no sugar. 50 mints in a pocket tin." },
+  { head:["BLUE","BERRY"], c1:"#dcdeff", c2:"#8c92ee", ink:"#fff5ea", st:["NEW","DROP"], fr:[606,92,244,244],
+    d:"Ripe blueberry, a soft mint finish and absolutely no sugar. 50 mints in a pocket tin." },
+  { head:["JUICY","ORANGE"], c1:"#ffdcb0", c2:"#ff9440", ink:"#fff5ea", st:["VIT","C+"], fr:[608,94,242,242],
+    d:"Sun-ripe orange, a cool mint finish and absolutely no sugar. 50 mints in a pocket tin." }
+];
+const PRICE = 2.90;
+const grad = (f) => `radial-gradient(120% 120% at 8% 0%, ${f.c1} 0%, ${f.c2} 78%)`;
+
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const root = document.documentElement, stage = $("#stage"), art = $("#art");
+const flood = $("#flood"), base = $("#base");
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+function loadImg(url) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => res(img);
+    img.onerror = () => rej(new Error("Image failed: " + url));
+    img.src = url;
+  });
+}
+function cut(img, [x, y, w, h]) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  c.getContext("2d").drawImage(img, x, y, w, h, 0, 0, w, h);
+  return c;
+}
+function starSvg() {
+  let pts = [];
+  for (let k = 0; k < 32; k++) {
+    const r = k % 2 ? 43 : 51, a = k * Math.PI / 16;
+    pts.push((r * Math.cos(a)).toFixed(2) + "," + (r * Math.sin(a)).toFixed(2));
+  }
+  return `<svg viewBox="-52 -52 104 104" aria-hidden="true"><polygon points="${pts.join(" ")}" fill="#3a0b10"/></svg>`;
+}
+
+/* ---------- build the art slots (persistent wrappers; contents swap per flavour) ---------- */
+const floats = [], pars = [];
+function slot(x, y, w, h, { d = null, fl = null } = {}) {
+  const p = document.createElement("div");
+  p.className = "p";
+  p.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+  const f = document.createElement("div");
+  f.className = "f";
+  p.append(f);
+  art.append(p);
+  if (d !== null) pars.push({ el: p, d });
+  if (fl) floats.push({ el: f, ...fl });
+  return { p, f, x, y, w, h };
+}
+const fruitS = slot(617, 102, 224, 250, { d: 18, fl: { amp: 8, rot: 3.5, phase: 1.2, speed: .55 } });
+const splashS = slot(0, 117, 909, 565, { d: 6, fl: { amp: 2.5, rot: .5, phase: 2, speed: .45 } });
+const seedS = SEED_POS.map((r, i) => slot(...r, { d: 12, fl: { amp: 7, rot: 14, phase: i * 2.3, speed: 1.1 } }));
+const headW = document.createElement("div");
+headW.className = "hw";
+const h1 = document.createElement("h1");
+h1.className = "hl";
+headW.append(h1);
+art.append(headW);
+pars.push({ el: headW, d: -5 });
+const mintS = MINT_POS.map((r, i) => slot(...r, { d: 10 + i * 2.6, fl: { amp: 5 + (i % 3) * 2.5, rot: 5, phase: i * 1.7, speed: .7 + (i % 4) * .13 } }));
+const tinS = slot(671, 356, 321, 396, { d: 9 });
+const lidS = slot(797, 381, 466, 466, { d: 14 });
+const stickerS = slot(1044, 315, 105, 104, { d: 22, fl: { amp: 3, rot: 5, phase: .4, speed: .8 } });
+
+/* ---------- element refs ---------- */
+const countEl = $("#count"), idxEl = $("#idx"), descEl = $("#desc-text"), qnumEl = $("#qnum"), priceEl = $("#price");
+const selEl = $("#sel"), tinPill = $("#tinpill"), descBox = $("#desc");
+const countBox = [descBox, $("#idx")];
+
+/* ---------- assets ---------- */
+let SHEETS = [], ASSET = [], logoCanvas, selCanvases = [], seeds = [];
+async function prepare() {
+  SHEETS = await Promise.all(SHEET.map(loadImg));
+  const lids = await Promise.all(LID.map(loadImg));
+  const fruitImgs = await Promise.all(FRUIT_URL.slice(1).map(loadImg));
+  const sheetW = SHEETS[0];
+  logoCanvas = cut(sheetW, CROP.logo);
+  selCanvases = CROP.sel.map((r) => cut(sheetW, r));
+  seeds = CROP.seed.map((r) => cut(sheetW, r));
+  ASSET = SHEETS.map((sh, i) => ({
+    splash: cut(sh, CROP.splash),
+    tin: cut(sh, CROP.tin),
+    mints: CROP.mint.map((r) => cut(sh, r)),
+    lid: lids[i],
+    fruit: i === 0 ? cut(sheetW, CROP.fruit) : fruitImgs[i - 1],
+  }));
+  ASSET.forEach((a) => a.lid.style.cssText = "width:100%;height:100%;display:block");
+  ASSET.forEach((a) => { if (a.fruit.tagName === "IMG") a.fruit.style.cssText = "width:100%;height:100%;display:block;object-fit:contain"; });
+  $("#logo").append(logoCanvas);
+  logoCanvas.style.cssText = "width:100%;height:100%;display:block";
+  selCanvases.forEach((c, i) => {
+    const b = document.createElement("button");
+    b.setAttribute("aria-label", FLAVOURS[i].head.join(" ").toLowerCase());
+    b.dataset.i = i;
+    c.style.cssText = "width:100%;height:100%;display:block";
+    b.append(c);
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    b.append(dot);
+    b.addEventListener("click", () => go(i));
+    selEl.append(b);
+  });
+}
+
+/* ---------- headline ---------- */
+let cur = 0, busy = false, artScale = 1, artX = 0, artY = 0, mx = 0, my = 0, tx = 0, ty = 0;
+function setHead(lines) {
+  h1.innerHTML = lines.map((ln, li) =>
+    `<span class="ln${li ? " ind" : ""}">${[...ln].map((ch) => `<span class="ch">${ch}</span>`).join("")}</span>`).join("");
+  $$(".ch", h1).forEach((ch) => {
+    ch.addEventListener("pointerenter", () => {
+      if (busy || REDUCED) return;
+      gsap.fromTo(ch, { scaleY: .78, scaleX: 1.12 }, { scaleY: 1, scaleX: 1, duration: .9, ease: "elastic.out(1,.35)" });
+    });
+  });
+}
+function placeHead() {
+  // Headline lives inside the scaled art group; convert stage px into art units.
+  const phone = root.classList.contains("m");
+  const L = phone ? 26 : 60, T = phone ? 166 : 158;
+  let fs;
+  h1.style.fontSize = "100px";
+  if (phone) {
+    const wArt = h1.offsetWidth;
+    const Dw = parseFloat(stage.style.width);
+    fs = Math.min(122 / artScale, 100 * (Dw - 60) / Math.max(1, wArt));
+  } else {
+    fs = 166 / artScale;
+  }
+  h1.style.fontSize = fs + "px";
+  headW.style.left = ((L - artX) / artScale) + "px";
+  headW.style.top = ((T - artY) / artScale) + "px";
+  headW.style.width = "0px"; headW.style.height = "0px";
+}
+
+/* ---------- layout (fluid stage, scaled to viewport) ---------- */
+function layout() {
+  const W = innerWidth, H = innerHeight;
+  const phone = W / H < 0.8 || W < 560;
+  root.classList.toggle("m", phone);
+  let scale, Ws, Hs, sx, sy;
+  if (!phone) {
+    const Wd = Math.max(900, 752 * W / H);
+    scale = Math.min(H / 752, W / Wd);
+    Ws = Math.min(W / scale, 1560);
+    Hs = H / scale;
+    sx = (W - Ws * scale) / 2; sy = 0;
+    artScale = Math.min(1, (Ws - 527) / 592);
+    artX = (Ws - 81) - 1263 * artScale;
+    artY = Hs - 752 * artScale;
+    root.style.setProperty("--sb", "0px");
+  } else {
+    const Dw = Math.max(430, 760 * W / H);
+    scale = W / Dw;
+    Hs = H / scale; Ws = Dw; sx = 0; sy = 0;
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:fixed;bottom:0;height:env(safe-area-inset-bottom,0px);visibility:hidden";
+    document.body.append(probe);
+    const sb = probe.offsetHeight / scale;
+    probe.remove();
+    root.style.setProperty("--sb", sb + "px");
+    const bottom = Hs - 212 - sb;
+    artScale = clamp((bottom - 395) / 466, .44, .62);
+    artX = Dw + 6 - 1263 * artScale;
+    artY = bottom - 847 * artScale;
+  }
+  stage.style.width = Ws + "px";
+  stage.style.height = Hs + "px";
+  stage.style.transform = `translate(${sx}px, ${sy}px) scale(${scale})`;
+  art.style.transform = `translate(${artX}px, ${artY}px) scale(${artScale})`;
+  placeHead();
+}
+
+/* ---------- content swap (per flavour) ---------- */
+function swapArt(i) {
+  const A = ASSET[i], F = FLAVOURS[i];
+  splashS.f.replaceChildren(A.splash);
+  tinS.f.replaceChildren(A.tin);
+  lidS.f.replaceChildren(A.lid);
+  fruitS.f.replaceChildren(A.fruit);
+  fruitS.p.style.cssText = `left:${F.fr[0]}px;top:${F.fr[1]}px;width:${F.fr[2]}px;height:${F.fr[3]}px`;
+  mintS.forEach((s, k) => s.f.replaceChildren(A.mints[k]));
+  seedS.forEach((s, k) => { s.f.replaceChildren(seeds[k]); s.p.style.display = i === 0 ? "" : "none"; });
+  const st = document.createElement("div");
+  st.className = "sticker";
+  st.innerHTML = starSvg() + `<div class="st" style="color:${F.ink}">${F.st[0]}<br>${F.st[1]}</div>`;
+  stickerS.f.replaceChildren(st);
+  setHead(F.head);
+  h1.style.color = F.ink;
+  descEl.textContent = F.d;
+  idxEl.textContent = `0${i + 1} / 05`;
+  $$("#sel button").forEach((b, k) => b.classList.toggle("on", k === i));
+  placeHead();
+}
+const el = (s) => s.f.firstElementChild;
+
+/* ---------- animations ---------- */
+function burst(first) {
+  const tl = gsap.timeline({ onComplete: () => { busy = false; } });
+  const lid = el(lidS), splash = el(splashS), fruit = el(fruitS), sticker = el(stickerS);
+  const letters = $$(".ch", h1);
+  art.style.opacity = 1;
+  tl.fromTo(lid, { x: -118, y: -22, rotation: first ? -40 : 0 }, { x: 0, y: 0, rotation: 0, duration: .9, ease: "back.out(1.6)" }, 0);
+  tl.fromTo(splash, { clipPath: "circle(0% at 97% 88%)", scale: .86, transformOrigin: "97% 88%" },
+    { clipPath: "circle(150% at 97% 88%)", scale: 1, duration: 1.05, ease: "power2.out" }, .08);
+  mintS.forEach((s, i) => {
+    const [x0, y0, w, h] = MINT_POS[i];
+    const cx = MOUTH[0] - (x0 + w / 2), cy = MOUTH[1] - (y0 + h / 2);
+    tl.fromTo(el(s), { x: cx, y: cy, scale: .25, rotation: -160 - i * 30, opacity: 0 },
+      { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, duration: .95 + i * .03, ease: "back.out(1.25)" }, .14 + i * .045);
+  });
+  tl.fromTo(fruit, { scale: 0, rotation: -70, x: 120, y: 190 }, { scale: 1, rotation: 0, x: 0, y: 0, duration: 1, ease: "back.out(1.5)" }, .22);
+  seedS.forEach((s, i) => { if (s.p.style.display !== "none") tl.fromTo(el(s), { scale: 0, rotation: -200 }, { scale: 1, rotation: 0, duration: .8, ease: "back.out(2)" }, .35 + i * .06); });
+  tl.fromTo(letters, { yPercent: 115, rotation: 9 }, { yPercent: 0, rotation: 0, duration: .8, ease: "power4.out", stagger: .035 }, .12);
+  tl.fromTo(sticker, { scale: 0, rotation: -200 }, { scale: 1, rotation: 0, duration: .8, ease: "back.out(2.2)" }, .55);
+  tl.fromTo(countBox, { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: .5, stagger: .06, ease: "power3.out" }, .3);
+  return tl;
+}
+function pull() {
+  const tl = gsap.timeline();
+  mintS.forEach((s, i) => {
+    const [x0, y0, w, h] = MINT_POS[i];
+    tl.to(el(s), { x: MOUTH[0] - (x0 + w / 2), y: MOUTH[1] - (y0 + h / 2), scale: .25, rotation: 140, opacity: 0, duration: .42, ease: "power2.in" }, (9 - i) * .022);
+  });
+  seedS.forEach((s) => tl.to(el(s), { scale: 0, duration: .25, ease: "power3.in" }, 0));
+  tl.to(el(splashS), { clipPath: "circle(0% at 97% 88%)", scale: .9, duration: .5, ease: "power2.in" }, .05);
+  tl.to(el(fruitS), { scale: 0, rotation: 60, x: 120, y: 190, duration: .42, ease: "power3.in" }, .02);
+  tl.to($$(".ch", h1), { yPercent: -115, rotation: -6, duration: .4, stagger: .018, ease: "power3.in" }, 0);
+  tl.to(el(stickerS), { scale: 0, rotation: 160, duration: .35, ease: "power3.in" }, 0);
+  tl.to(countBox, { y: -12, opacity: 0, duration: .25, ease: "power3.in" }, 0);
+  tl.to(el(lidS), { x: -118, y: -22, duration: .42, ease: "power3.inOut" }, .16);
+  return tl;
+}
+
+async function go(next) {
+  if (busy || next === cur) return;
+  busy = true;
+  if (REDUCED) {
+    cur = next; swapArt(next); base.style.background = grad(FLAVOURS[next]); root.style.background = FLAVOURS[next].c2;
+    busy = false; return;
+  }
+  await pull().then();
+  const lidR = el(lidS).getBoundingClientRect();
+  const cx = lidR.left + lidR.width / 2, cy = lidR.top + lidR.height / 2;
+  const R = Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy)) + 40;
+  flood.style.background = grad(FLAVOURS[next]);
+  gsap.set(flood, { clipPath: `circle(0px at ${cx}px ${cy}px)` });
+  const floodT = gsap.to(flood, { clipPath: `circle(${R}px at ${cx}px ${cy}px)`, duration: .85, ease: "power2.inOut" });
+  let lidDone;
+  const lidWait = new Promise((r) => (lidDone = r));
+  const spin = gsap.timeline();
+  spin.to(el(lidS), { rotation: 180, scale: .94, duration: .28, ease: "power2.in" });
+  spin.add(() => {
+    cur = next;
+    swapArt(next);
+    gsap.fromTo(el(lidS), { rotation: 180, scale: .94 }, {
+      rotation: 360, scale: 1, duration: .34, ease: "power2.out",
+      onComplete: () => { gsap.set(el(lidS), { rotation: 0 }); lidDone(); }
+    });
+  });
+  await Promise.all([floodT.then(), lidWait]);
+  base.style.background = grad(FLAVOURS[next]);
+  root.style.background = FLAVOURS[next].c2;
+  gsap.set(flood, { clipPath: `circle(0px at ${cx}px ${cy}px)` });
+  burst(false);
+}
+function step(d) { go((cur + d + 5) % 5); }
+
+/* ---------- quantity, add to tin ---------- */
+let qty = 1, count = 0;
+function setQty(n) {
+  qty = clamp(n, 1, 9);
+  qnumEl.textContent = qty;
+  priceEl.textContent = "£" + (qty * PRICE).toFixed(2);
+  gsap.fromTo(qnumEl, { scale: 1.5 }, { scale: 1, duration: .4, ease: "back.out(3)" });
+}
+$("#dec").addEventListener("click", () => setQty(qty - 1));
+$("#inc").addEventListener("click", () => setQty(qty + 1));
+$("#add").addEventListener("click", () => {
+  if (busy) return;
+  const addR = $("#add").getBoundingClientRect(), tgt = tinPill.getBoundingClientRect();
+  const layer = $("#fly-layer");
+  const order = [4, 0, 6, 3, 5];
+  for (let k = 0; k < qty; k++) {
+    const idx = order[k % order.length];
+    const wrap = document.createElement("div");
+    wrap.className = "fly";
+    const c = cut(SHEETS[cur], CROP.mint[idx]);
+    c.style.cssText = "width:100%;height:auto;display:block";
+    wrap.append(c);
+    layer.append(wrap);
+    const sx = addR.left + addR.width / 2 - 32, sy = addR.top;
+    const ex = tgt.left + tgt.width / 2 - 32, ey = tgt.top + tgt.height / 2 - 32;
+    gsap.set(wrap, { x: sx, y: sy, opacity: 0, scale: 0 });
+    const d = k * .07;
+    const tl = gsap.timeline();
+    tl.to(wrap, { opacity: 1, scale: 1, duration: .15 }, d);
+    tl.to(wrap, { x: ex, duration: .8, ease: "power1.inOut" }, d + .15);
+    tl.to(wrap, { y: ey, duration: .8, ease: "back.in(1.1)" }, d + .15);
+    tl.to(wrap, { rotation: 540, scale: .35, duration: .8, ease: "power1.in" }, d + .15);
+    tl.add(() => wrap.remove(), d + .95);
+  }
+  gsap.delayedCall(.8 + .07 * (qty - 1), () => {
+    count += qty;
+    countEl.textContent = count;
+    gsap.fromTo(tinPill, { scale: 1.14 }, { scale: 1, duration: .7, ease: "elastic.out(1,.4)" });
+    setQty(1);
+  });
+});
+
+/* ---------- lid click ---------- */
+$("#up").addEventListener("click", () => step(-1));
+$("#down").addEventListener("click", () => step(1));
+(function lidClick() {
+  const lidEl = () => el(lidS);
+  document.addEventListener("click", (e) => {
+    if (busy) return;
+    const p = lidS.p.getBoundingClientRect();
+    if (e.clientX < p.left || e.clientX > p.right || e.clientY < p.top || e.clientY > p.bottom) return;
+    gsap.fromTo(lidEl(), { rotation: -5 }, { rotation: 0, duration: 1, ease: "elastic.out(1.2,.25)" });
+    mintS.forEach((s, i) => gsap.fromTo(el(s),
+      { y: -22 - (i % 3) * 10, rotation: (i % 2 ? 1 : -1) * 18 },
+      { y: 0, rotation: 0, duration: 1.1, ease: "elastic.out(1,.4)", delay: i * .02 }));
+  });
+})();
+
+/* ---------- input: keys, wheel, swipe ---------- */
+addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown" || e.key === "ArrowRight") step(1);
+  if (e.key === "ArrowUp" || e.key === "ArrowLeft") step(-1);
+});
+let acc = 0, accTimer = null;
+addEventListener("wheel", (e) => {
+  acc += e.deltaY;
+  clearTimeout(accTimer);
+  accTimer = setTimeout(() => (acc = 0), 300);
+  if (Math.abs(acc) > 60) { step(acc > 0 ? 1 : -1); acc = 0; }
+}, { passive: true });
+let tsx = 0, tsy = 0, tsBtn = false;
+addEventListener("touchstart", (e) => {
+  tsx = e.touches[0].clientX; tsy = e.touches[0].clientY;
+  tsBtn = !!e.target.closest("button");
+}, { passive: true });
+addEventListener("touchend", (e) => {
+  if (tsBtn) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - tsx, dy = t.clientY - tsy;
+  if (Math.abs(dx) < 50 && Math.abs(dy) < 50) return;
+  const horizontal = Math.abs(dx) > Math.abs(dy);
+  const forward = horizontal ? dx < 0 : dy < 0;
+  step(forward ? 1 : -1);
+}, { passive: true });
+
+/* ---------- pointer parallax + float (one rAF loop) ---------- */
+addEventListener("pointermove", (e) => {
+  tx = e.clientX / innerWidth - .5;
+  ty = e.clientY / innerHeight - .5;
+});
+function frame(now) {
+  const t = now / 1000;
+  mx += (tx - mx) * .06;
+  my += (ty - my) * .06;
+  if (!REDUCED) {
+    pars.forEach(({ el: p, d }) => { p.style.transform = `translate(${-mx * d * 2}px, ${-my * d * 1.4}px)`; });
+    floats.forEach((f) => {
+      const a = t * f.speed + f.phase;
+      f.el.style.transform = `translate(${Math.cos(a * .8) * f.amp * .5}px, ${Math.sin(a) * f.amp}px) rotate(${Math.sin(a * .7) * f.rot}deg)`;
+    });
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- logo / labels ---------- */
+$("#ingr").addEventListener("click", (e) => e.preventDefault());
+
+/* ---------- start ---------- */
+(async function init() {
+  await document.fonts.ready;
+  await prepare();
+  base.style.background = grad(FLAVOURS[0]);
+  root.style.background = FLAVOURS[0].c2;
+  swapArt(0);
+  layout();
+  addEventListener("resize", () => { layout(); });
+  if (!REDUCED) requestAnimationFrame(frame);
+  if (REDUCED) art.style.opacity = 1; else burst(true);
+  setQty(1);
+})().catch((err) => {
+  console.error(err);
+  document.body.insertAdjacentHTML("beforeend", '<p style="position:fixed;left:16px;bottom:16px;margin:0">Cluley could not load its images. Please refresh.</p>');
+});
+</script>
+</body>
+</html>
