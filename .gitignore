@@ -1,5 +1,23 @@
+# secrets: never commit these
 .env
+.streamlit/secrets.toml
+*.key
+
+# local data and databases
 data/
+*.db
+*.sqlite
+*.sqlite3
+
+# python and tooling
 __pycache__/
-.pytest_cache/
 *.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

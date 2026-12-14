@@ -220,3 +220,47 @@ div[data-testid="stAlert"] { border-radius: 12px; }
 }
 html, body { overflow-x: hidden; }
 """
+
+# ---- v14 UI upgrade: sharper contrast, modern sans type, crisper surfaces ----
+CSS += """
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+:root { --text-hi:#FFFFFF; --text-body:#EDE9F7; --text-soft:#CFC8E0; --panel:#1C1730; --panel-line:rgba(188,168,239,.22); }
+html, body, [data-testid="stApp"], .stMarkdown, p, li, label, input, textarea, button {
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif !important; }
+[data-testid="stApp"] { font-size: 16px; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+p, li, label, .stMarkdown, .stMarkdown p { color: var(--text-body) !important; font-size: 1rem !important; line-height: 1.65 !important; }
+h1, h2, h3, h4, .hero-title, .doc-title, .lunara-name, .stat { color: var(--text-hi) !important; font-family: Inter, system-ui, sans-serif !important; font-weight: 700 !important; letter-spacing: -.01em !important; }
+h1 { font-size: 2.1rem !important; }
+h2 { font-size: 1.5rem !important; }
+h3 { font-size: 1.2rem !important; }
+.muted, .hero-sub, .stat-label, .doc-card .doc-meta, .badge-note, .filter-label, .meta-grid .k, small, [data-testid="stCaptionContainer"] { color: var(--text-soft) !important; opacity: 1 !important; font-size: .95rem !important; }
+.eyebrow, .ai-label, .tag { color: #D9CCFF !important; font-weight: 600 !important; }
+.hero-title { font-size: clamp(2.2rem, 4.2vw, 3.4rem) !important; line-height: 1.08 !important; }
+.hero-sub { font-size: 1.15rem !important; color: var(--text-soft) !important; }
+.card, .project-head, [data-testid="stExpander"], [data-testid="stFileUploaderDropzone"] {
+  background: var(--panel) !important; border: 1px solid var(--panel-line) !important;
+  box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 12px 30px -18px rgba(0,0,0,.6) !important; }
+.card:hover { border-color: rgba(188,168,239,.5) !important; }
+.quote { color: var(--text-body) !important; font-style: normal !important; font-size: 1rem !important; background: rgba(188,168,239,.10) !important; border-left: 3px solid #BCA8EF !important; }
+.stat { font-size: 2rem !important; }
+.stButton > button, .stDownloadButton > button, [data-testid="stFormSubmitButton"] > button {
+  font-size: 1rem !important; font-weight: 600 !important; color: var(--text-hi) !important;
+  border: 1px solid rgba(188,168,239,.55) !important; background: rgba(128,96,201,.18) !important; min-height: 42px; }
+.stButton > button[kind="primary"], [data-testid="stFormSubmitButton"] > button[kind="primary"], .stDownloadButton > button[kind="primary"] {
+  background: #8F6FE0 !important; border-color: #8F6FE0 !important; color: #FFFFFF !important; box-shadow: 0 8px 20px -10px rgba(128,96,201,.9); }
+.stButton > button:hover { background: rgba(128,96,201,.35) !important; border-color: #D9CCFF !important; }
+textarea, input, [data-baseweb="select"] > div, [data-baseweb="input"] > div {
+  font-size: 1rem !important; color: #FFFFFF !important; background: #120E1F !important; border: 1px solid rgba(188,168,239,.35) !important; }
+textarea::placeholder, input::placeholder { color: #A9A1BD !important; opacity: 1 !important; }
+button[data-baseweb="tab"] { font-size: 1rem !important; font-weight: 600 !important; color: #CFC8E0 !important; }
+button[data-baseweb="tab"][aria-selected="true"] { color: #FFFFFF !important; }
+div[role="radiogroup"] > label p { color: #FFFFFF !important; font-size: 1rem !important; font-weight: 500 !important; }
+[data-testid="stSidebar"] { background: #15102A !important; }
+[data-testid="stSidebar"] p, [data-testid="stSidebar"] label { color: #EDE9F7 !important; }
+.lunara-name { font-size: 1.15rem !important; letter-spacing: 4px !important; }
+.hero-visual { box-shadow: 0 0 80px -20px rgba(128,96,201,.7); }
+@media (max-width: 768px) {
+  p, li, label, .stMarkdown p { font-size: 1.02rem !important; }
+  .hero-sub { font-size: 1.05rem !important; }
+}
+"""
