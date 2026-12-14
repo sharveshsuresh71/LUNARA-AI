@@ -943,9 +943,10 @@ function magRevealStop() {
 
 /* ---------- render ---------- */
 const sizeRT = () => {
-  const w = Math.floor(innerWidth * renderer.getPixelRatio()), h = Math.floor(innerHeight * renderer.getPixelRatio());
+  const w = Math.max(1, Math.floor(innerWidth * renderer.getPixelRatio())), h = Math.max(1, Math.floor(innerHeight * renderer.getPixelRatio()));
   RT.forEach((r) => r.setSize(w, h));
 };
+const viewReady = () => innerWidth > 2 && innerHeight > 2;
 function renderSection(i, target) {
   const S = SECTIONS[i];
   camUpdate(S, lastDt);
@@ -1076,6 +1077,7 @@ function setupScroll() {
 let lastT = performance.now();
 let running = true;
 function frame(now) {
+  if (!viewReady()) { lastT = now; requestAnimationFrame(frame); return; }
   const dt = Math.min(64, now - lastT); lastT = now; lastDt = dt;
   T_UNI.value += dt / 1000;
   updateScenes(dt); updateS1(dt); updateLayers(); updateBlocks(); fluidStep();
@@ -1201,10 +1203,13 @@ document.getElementById("soundBtn").addEventListener("click", toggleSound);
 document.getElementById("loader").addEventListener("click", () => { if (!audio) toggleSound(); }, { once: true });
 
 /* ---------- resize ---------- */
-addEventListener("resize", () => {
+function onResize() {
+  if (!viewReady()) return;
   renderer.setSize(innerWidth, innerHeight, false); sizeRT();
   SECTIONS.forEach((S) => { S.cam3.aspect = innerWidth / innerHeight; S.cam3.updateProjectionMatrix(); });
-});
+}
+addEventListener("resize", onResize);
+new ResizeObserver(onResize).observe(document.documentElement);
 </script>
 </body>
 </html>
