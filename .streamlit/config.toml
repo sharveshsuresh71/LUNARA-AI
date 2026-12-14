@@ -1,4 +1,5 @@
 [server]
+enableStaticServing = true
 maxUploadSize = 20
 headless = true
 enableXsrfProtection = true

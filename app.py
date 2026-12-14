@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 
 import streamlit as st
+import streamlit.components.v1 as components
 
 from lunara import db, views
 from lunara.config import BASE_DIR, ensure_dirs, get_settings
@@ -37,19 +38,25 @@ st.set_page_config(
 )
 st.markdown(f"<style>{CSS}</style>", unsafe_allow_html=True)
 
-st.session_state.setdefault("nav", "Dashboard")
+st.session_state.setdefault("nav", "Welcome")
+_qnav = st.query_params.get("nav")
+if _qnav in views.PAGES:
+    st.session_state["nav"] = _qnav
 with st.sidebar:
     st.markdown(logo_html(34), unsafe_allow_html=True)
     st.markdown(f'<p class="muted" style="font-size:.78rem;margin:.5rem 0 1rem 0">{views.TAGLINE}</p>',
                 unsafe_allow_html=True)
-    st.radio("Navigate", views.PAGES, key="nav", label_visibility="collapsed")
+    st.radio("Navigate", ["Welcome"] + views.PAGES, key="nav", label_visibility="collapsed")
     active = views.current_doc()
     if active:
         st.markdown(f'<p class="badge-note" style="margin-top:1.2rem">Active document</p>'
                     f'<p class="doc-title" style="font-size:.9rem">{active["title"][:60]}</p>',
                     unsafe_allow_html=True)
 
-page = st.session_state.get("nav", "Dashboard")
+page = st.session_state.get("nav", "Welcome")
+if page == "Welcome":
+    components.iframe("/app/static/landing.html", height=900, scrolling=False)
+    st.stop()
 try:
     views.VIEWS[page]()
 except Exception as exc:  # noqa: BLE001 - keep the app usable after an unexpected error
