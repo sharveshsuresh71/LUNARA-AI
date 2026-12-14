@@ -1,0 +1,924 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Northline Migration</title>
+<meta name="description" content="Northline Migration follows the snow geese from the Arctic to the southern lakes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;500&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/CustomEase.min.js"></script>
+<style>
+:root { --ink:#eeeff2; --silver:#d3d5db; --dark:#1f1d1f; --fs: clamp(12px, .6944vw, 16px); }
+html { font-size: var(--fs); }
+@media (max-width:1024px){ html{ font-size:13px; } }
+@media (max-width:743px){ html{ font-size:12px; } }
+html, body { margin:0; background:var(--dark); color:var(--ink); font-family:"Exo 2", system-ui, sans-serif; font-weight:300; -webkit-font-smoothing:antialiased; }
+a { color:inherit; text-decoration:none; }
+#gl { position:fixed; inset:0; width:100vw; height:100vh; z-index:0; display:block; }
+.layer { position:fixed; inset:0; z-index:10; pointer-events:none; }
+.frame { position:fixed; inset:0; z-index:20; pointer-events:none; }
+.frame > * { pointer-events:auto; }
+
+/* loader */
+#loader { position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center; flex-direction:column;
+  background:radial-gradient(circle at 50% 50%, #3b383b 0%, #1f1d1f 70%); transition:opacity .75s; }
+#loader.done { opacity:0; pointer-events:none; }
+#loader .ring { position:relative; width:9rem; height:9rem; }
+#loader svg { width:100%; height:100%; transform:rotate(-90deg); }
+#loader circle { fill:none; stroke-width:1; }
+#loader .track { stroke:rgba(238,239,242,.18); }
+#loader .arc { stroke:var(--ink); stroke-dasharray:301.6; stroke-dashoffset:301.6; }
+#loader .pct { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:1rem; letter-spacing:.2em; }
+#loader .hint { position:absolute; bottom:3rem; font-size:.75rem; letter-spacing:.3em; text-transform:uppercase; opacity:.6; }
+
+/* header */
+.logo { position:absolute; left:2.6rem; top:2.2rem; display:flex; align-items:center; gap:.9rem; }
+.logo .word { font-weight:400; font-size:1.05rem; letter-spacing:.26em; line-height:1.15; text-transform:uppercase; }
+.hairline { position:absolute; top:2.85rem; left:15rem; right:6.4rem; height:1px;
+  background:linear-gradient(90deg, rgba(238,239,242,0), rgba(238,239,242,.35) 12%, rgba(238,239,242,.35) 88%, rgba(238,239,242,.1)); }
+.vnav { position:absolute; left:2.6rem; top:7.4rem; display:flex; flex-direction:column; gap:1.25rem; }
+.vnav a, .menu-links a { font-size:.92rem; font-weight:500; letter-spacing:.14em; text-transform:uppercase; opacity:.85; }
+.vnav a:hover { opacity:1; }
+.menu-btn { position:absolute; right:2.6rem; top:1.65rem; width:2.4rem; height:2.4rem; border-radius:50%; background:var(--ink); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.3rem; }
+.menu-btn i { display:block; width:.95rem; height:1.5px; background:var(--dark); }
+.menu { position:fixed; inset:0; z-index:30; background:rgba(31,29,31,.86); backdrop-filter:blur(10px); display:flex; align-items:center; justify-content:center; opacity:0; pointer-events:none; transition:opacity .5s; }
+.menu.open { opacity:1; pointer-events:auto; }
+.menu-links { display:flex; flex-direction:column; align-items:center; gap:3.4rem; }
+.menu-links a { font-size:1.2rem; }
+.menu-close { position:absolute; right:2.6rem; top:1.65rem; width:2.4rem; height:2.4rem; border-radius:50%; background:var(--ink); color:var(--dark); font-size:.9rem; }
+.sound-btn { position:absolute; right:2.6rem; bottom:2.4rem; width:2.4rem; height:2.4rem; border-radius:50%; border:1px solid rgba(238,239,242,.55); display:flex; align-items:center; justify-content:center; gap:2px; }
+.sound-btn i { display:block; width:2px; height:.4rem; background:var(--ink); transform-origin:50% 100%; }
+.sound-btn.on i { animation:eq 1s ease-in-out infinite; }
+.sound-btn.on i:nth-child(2) { animation-delay:-.3s; } .sound-btn.on i:nth-child(3) { animation-delay:-.6s; }
+@keyframes eq { 0%,100%{transform:scaleY(.5)} 50%{transform:scaleY(1.6)} }
+
+/* scroll prompt */
+.prompt { position:fixed; left:50%; bottom:2.6rem; transform:translateX(-50%); text-align:center; font-size:.8rem; font-weight:500; letter-spacing:.3em; text-transform:uppercase; opacity:0; z-index:20; }
+.prompt::after { content:""; display:block; width:1px; height:2.2rem; margin:.8rem auto 0; background:linear-gradient(var(--ink), transparent); animation:rope 2.2s ease-in-out infinite; transform-origin:top; }
+@keyframes rope { 0%{transform:scaleY(0)} 50%{transform:scaleY(1);transform-origin:top} 51%{transform-origin:bottom} 100%{transform:scaleY(0);transform-origin:bottom} }
+
+/* UI text blocks (positions are per section) */
+.blk { position:absolute; opacity:0; will-change:opacity, transform; text-shadow:0 0 2.2rem rgba(20,19,21,.32); }
+.blk h2 { margin:0; font-weight:300; font-size:4.4rem; line-height:1.08; letter-spacing:-.012em; }
+.blk p { margin:0; font-size:1.15rem; line-height:1.55; max-width:31rem; opacity:.9; }
+.kicker { font-size:.85rem; font-weight:500; letter-spacing:.32em; text-transform:uppercase; margin:0 0 1rem; }
+.pill { display:inline-block; margin-top:1.5rem; padding:.9rem 1.5rem; border:1px solid rgba(238,239,242,.6); border-radius:3rem; font-size:.8rem; font-weight:500; letter-spacing:.2em; text-transform:uppercase; transition:background .3s, color .3s; }
+.pill:hover { background:var(--ink); color:var(--dark); }
+.center { left:50%; top:50%; transform:translate(-50%,-50%); text-align:center; }
+.center p { margin:1rem auto 0; }
+.left-mid { left:9vw; top:50%; transform:translateY(-50%); }
+.right-mid { right:10vw; top:50%; transform:translateY(-50%); text-align:left; }
+.bottom-c { left:50%; bottom:12vh; transform:translateX(-50%); text-align:center; }
+.sub { font-size:1.5rem; margin:.6rem 0 0; }
+
+/* magnifier */
+.mag { position:absolute; left:25%; bottom:16.5rem; width:0; height:0; opacity:0; }
+.mag .lens { position:absolute; left:-15rem; top:-15rem; width:30rem; height:30rem; }
+.mag svg { width:100%; height:100%; overflow:visible; }
+.mag .lab { position:absolute; left:90%; top:15%; font-size:.8rem; font-weight:500; letter-spacing:.2em; text-transform:uppercase; white-space:nowrap; }
+.mag .lab span { opacity:.6; margin-left:.4rem; }
+
+/* mobile */
+@media (max-width:1024px){
+  .blk h2 { font-size:3.4rem; }
+  .hairline { left:13rem; }
+  .mag .lens { width:22rem; height:22rem; left:-11rem; top:-11rem; }
+}
+@media (max-width:743px){
+  .logo, .vnav, .menu-btn, .sound-btn { }
+  .logo { left:1.6rem; top:1.6rem; }
+  .hairline { display:none; }
+  .menu-btn { right:1.6rem; top:1.6rem; }
+  .sound-btn { right:1.6rem; bottom:1.6rem; }
+  .vnav { left:1.6rem; top:6rem; }
+  .blk h2 { font-size:2.4rem; }
+  .blk p { font-size:1.1rem; max-width:none; }
+  .left-mid, .right-mid { left:1.6rem; right:1.6rem; top:auto; bottom:14vh; transform:none; }
+  .center { padding:0 1.6rem; width:calc(100% - 3.2rem); box-sizing:border-box; }
+  .mag .lens { width:17rem; height:17rem; left:-8.5rem; top:-8.5rem; }
+  .mag { left:50%; bottom:auto; top:50%; }
+}
+</style>
+</head>
+<body>
+
+<div id="loader" aria-live="polite">
+  <div class="ring">
+    <svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="48"/><circle class="arc" id="arc" cx="50" cy="50" r="48"/></svg>
+    <div class="pct" id="pct">0%</div>
+  </div>
+  <div class="hint">Click anywhere to enable audio</div>
+</div>
+
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<header class="frame">
+  <a class="logo" href="#top" aria-label="Northline Migration home">
+    <svg width="19" height="30" viewBox="0 0 19 30" fill="none" stroke="#eeeff2" stroke-width="1.4" aria-hidden="true">
+      <path d="M9.5 1 C15 7 16 16 9.5 29 C3 16 4 7 9.5 1 Z"/><path d="M9.5 3 V29"/><path d="M9.5 12 L15 9 M9.5 17 L14 15 M9.5 22 L12 20"/>
+    </svg>
+    <span class="word">Northline<br>Migration</span>
+  </a>
+  <div class="hairline"></div>
+  <nav class="vnav" aria-label="Sections">
+    <a href="#sky">The Sky</a>
+    <a href="#birds">The Birds</a>
+    <a href="#journey">The Journey</a>
+  </nav>
+  <button class="menu-btn" id="menuOpen" aria-label="Open menu"><i></i><i></i><i></i></button>
+  <button class="sound-btn" id="sound" aria-label="Toggle sound"><i></i><i></i><i></i><i></i></button>
+</header>
+
+<div class="menu" id="menu" role="dialog" aria-label="Menu">
+  <button class="menu-close" id="menuClose" aria-label="Close menu">✕</button>
+  <nav class="menu-links">
+    <a href="#sky">The Sky</a><a href="#birds">The Birds</a><a href="#journey">The Journey</a>
+  </nav>
+</div>
+
+<div class="prompt" id="prompt">Scroll to explore</div>
+
+<!-- Section 1 -->
+<div class="layer" id="layer1">
+  <div class="blk center" data-s="0" data-in=".0" data-vis=".2" data-out=".06" style="max-width:52rem;">
+    <p class="kicker">Follow the great migration</p>
+    <h2 style="font-size:5rem">Ten thousand miles<br>on white wings</h2>
+  </div>
+  <div class="blk center" data-s=".3686" data-in=".05" data-vis=".1" data-out=".05" style="max-width:52rem;">
+    <p style="font-size:3rem;max-width:52rem;margin:0 auto;line-height:1.3">Every autumn the snow geese leave the Arctic and fly south in flocks so large they turn the sky white.</p>
+  </div>
+</div>
+
+<!-- Section 2 -->
+<div class="layer" id="layer2">
+  <div class="blk center" data-s=".0818" data-in=".05" data-vis=".03" data-out=".03">
+    <p class="kicker">Introducing</p>
+    <h2>Northline Migration</h2>
+    <p class="sub">Tracking the great flyways</p>
+    <p style="margin-top:1rem">A five-year study that follows the snow geese from the Arctic tundra to the southern lakes, one flock at a time.</p>
+    <a class="pill" href="#journey">The Journey</a>
+  </div>
+  <div class="blk left-mid" data-s=".7162" data-in=".1" data-vis=".02" data-out=".03" style="max-width:34rem">
+    <h2>We will follow<br>three flyways</h2>
+    <p style="margin-top:1rem">From the Arctic coast to the southern wetlands, small tags will map every stop the flocks make on their way south.</p>
+  </div>
+</div>
+
+<!-- Section 3 -->
+<div class="layer" id="layer3">
+  <div class="blk center" data-s=".2892" data-in=".2" data-vis=".1" data-out=".6" style="top:22vh;transform:translate(-50%,0)">
+    <h2>What the ice<br>remembers</h2>
+  </div>
+  <div class="blk right-mid" data-s=".8273" data-in=".1" data-vis=".03" data-out=".05" style="max-width:31rem">
+    <h2>It starts with<br>ice crystals</h2>
+    <p style="margin-top:1rem">Each winter the lake freezes in thin layers. The crystals hold a record of the cold, and of the open water the geese depend on.</p>
+  </div>
+  <div class="mag" id="mag" aria-hidden="true">
+    <div class="lens">
+      <svg viewBox="0 0 300 300" fill="none" stroke="#eeeff2">
+        <path d="M150 132 V118 M150 168 V182 M132 150 H118 M168 150 H182" stroke-width="1"/>
+        <circle cx="150" cy="150" r="149" stroke-width="1" stroke-dasharray="460 20 2 20"/>
+        <circle cx="150" cy="150" r="138" stroke-width=".7" opacity=".6" stroke-dasharray="2 6"/>
+      </svg>
+      <div class="lab">Ice crystals<span>200x zoom</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Section 4 -->
+<div class="layer" id="layer4">
+  <div class="blk right-mid" data-s=".6809" data-in=".05" data-vis=".05" data-out=".03" style="max-width:31rem">
+    <h2>Geese fly in<br>perfect formation</h2>
+    <p style="margin-top:1rem">Flying in a V saves each bird energy. They take turns at the front, so the whole flock can cover a thousand miles in a day.</p>
+  </div>
+  <div class="blk bottom-c" data-s=".9287" data-in=".05" data-vis="1" data-out=".01" style="pointer-events:auto">
+    <h2>Follow the migration<br>with us</h2>
+    <div style="display:flex;gap:1rem;justify-content:center;margin-top:1.5rem;flex-wrap:wrap">
+      <a class="pill" href="#sky" style="margin:0">The Sky</a>
+      <a class="pill" href="#birds" style="margin:0">The Birds</a>
+      <a class="pill" href="#journey" style="margin:0">The Journey</a>
+    </div>
+  </div>
+</div>
+
+<!-- Scroll sections: 300vh, 700vh, 600vh, 1000vh (2600vh total) -->
+<section id="sky" style="height:300vh"></section>
+<section id="birds" style="height:700vh"></section>
+<section id="journey" style="height:600vh"></section>
+<section id="end" style="height:1000vh"></section>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+/* ---------- assets ---------- */
+const HIGGS = (x) => x;
+const URL_SKY = "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261204_095523_42e38021-e282-4bb1-9303-f7ee82c85b4a.png&w=1536&q=85";
+const URL_MOON = "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261204_095521_f376c2d9-751b-4b1a-a09d-8c84ee677b5f.png&w=2048&q=85";
+const URL_DAWN = "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261204_095524_28275d06-1b89-4b33-b2a0-6b9ffaf2b33b.png&w=1080&q=85";
+const URL_CRYSTAL = "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261204_095527_80891eb5-dcaa-4e09-8837-1085b8aca7af.png&w=1024&q=85";
+const CDN = "https://cdn.jsdelivr.net/gh/MahumSamar/sky-creatures-models@v1/";
+const URL_GOOSE_V = CDN + "goose-vortex.glb", URL_GOOSE = CDN + "goose-low.glb", URL_BUNT = CDN + "bunting.glb", URL_OWL = CDN + "owl.glb";
+
+/* ---------- helpers ---------- */
+const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
+const curve = (pts, closed = false) => new THREE.CatmullRomCurve3(pts.map(V), closed, closed ? 'catmullrom' : 'centripetal');
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const rand = (a = 0, b = 1) => a + Math.random() * (b - a);
+// marker list is [value, time] pairs; piecewise-linear lookup by time
+function mapM(markers, t) {
+  if (t <= markers[0][1]) return markers[0][0];
+  for (let i = 0; i < markers.length - 1; i++) {
+    const a = markers[i], b = markers[i + 1];
+    if (t <= b[1]) return a[0] + (b[0] - a[0]) * ((t - a[1]) / Math.max(1e-6, b[1] - a[1]));
+  }
+  return markers[markers.length - 1][0];
+}
+const dummy = new THREE.Object3D();
+const up = new THREE.Vector3(0, 1, 0);
+
+function tex(url, opts = {}) {
+  const t = new THREE.TextureLoader().load(url);
+  t.colorSpace = opts.linear ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  if (opts.mirror) { t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; }
+  return t;
+}
+function radialTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'); const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(.5, 'rgba(255,255,255,.5)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
+/* Prepare a bird GLB: float attributes, world matrix applied, centred, wingspan (Z) = 1, normals recomputed. */
+function prepGeometry(gltf, opts = {}) {
+  let mesh = null;
+  gltf.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
+  const g = mesh.geometry.clone();
+  g.applyMatrix4(mesh.matrixWorld);
+  for (const name of Object.keys(g.attributes)) {
+    const a = g.attributes[name];
+    if (!(a.array instanceof Float32Array)) {
+      const f = new Float32Array(a.count * a.itemSize);
+      for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * a.itemSize + k] = a.array[i * a.itemSize + k];
+      g.setAttribute(name, new THREE.BufferAttribute(f, a.itemSize, a.normalized));
+    }
+  }
+  if (opts.turnOwl) { g.rotateX(Math.PI / 2); g.rotateY(Math.PI / 2); }
+  g.computeBoundingBox();
+  const c = new THREE.Vector3(); g.boundingBox.getCenter(c); g.translate(-c.x, -c.y, -c.z);
+  g.computeBoundingBox();
+  const size = new THREE.Vector3(); g.boundingBox.getSize(size);
+  g.scale(1 / Math.max(size.z, 1e-6), 1 / Math.max(size.z, 1e-6), 1 / Math.max(size.z, 1e-6));
+  g.computeVertexNormals();
+  return { geometry: g, material: mesh.material };
+}
+
+/* Wing flap injected into vertex shaders (per-instance phase). */
+function flapMaterial(map, { amp, freq, emissive = 0x000000, flat = false }) {
+  const m = new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide, fog: true, emissive });
+  m.userData.uniforms = { uTime: { value: 0 }, uFlapAmp: { value: amp }, uFlapFreq: { value: freq } };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, m.userData.uniforms);
+    sh.vertexShader = 'attribute float aPhase;\nuniform float uTime, uFlapAmp, uFlapFreq;\n' + sh.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      float wTip = pow(clamp(abs(position.z) / .5, 0., 1.), 1.5);
+      float fl = sin(uTime * uFlapFreq * (.85 + .3 * fract(aPhase * .37)) + aPhase);
+      transformed.y += uFlapAmp * wTip * fl;
+      transformed.z *= 1. - .08 * wTip * max(fl, 0.);`);
+  };
+  return m;
+}
+function instanced(geometry, material, count) {
+  const g = geometry.clone();
+  const ph = new Float32Array(count);
+  for (let i = 0; i < count; i++) ph[i] = rand(0, 100);
+  g.setAttribute('aPhase', new THREE.InstancedBufferAttribute(ph, 1));
+  const im = new THREE.InstancedMesh(g, material, count);
+  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  im.frustumCulled = false;
+  return im;
+}
+/* Place an instance so its X is the flight direction and its Y is up. */
+function basis(pos, dir, scale, roll = 0) {
+  const x = dir.clone().normalize();
+  const z = new THREE.Vector3().crossVectors(x, up).normalize();
+  const y = new THREE.Vector3().crossVectors(z, x).normalize();
+  const m = new THREE.Matrix4().makeBasis(x, y, z);
+  const r = new THREE.Matrix4().makeRotationX(roll);
+  const t = new THREE.Matrix4().makeTranslation(pos.x, pos.y, pos.z);
+  const s = new THREE.Matrix4().makeScale(scale, scale, scale);
+  return t.multiply(m).multiply(r).multiply(s);
+}
+function setFromList(im, list, quat, extraY = 0, extraScale = 1) {
+  // list items: [x, y, z, scale]; quat: [x, y, z, w]
+  const q = new THREE.Quaternion(quat[0], quat[1], quat[2], quat[3]);
+  list.forEach((e, i) => {
+    dummy.position.set(e[0], e[1], e[2]);
+    dummy.quaternion.copy(q);
+    if (extraY) dummy.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(up, extraY));
+    dummy.scale.setScalar(e[3] * extraScale);
+    dummy.updateMatrix();
+    im.setMatrixAt(i, dummy.matrix);
+  });
+  im.instanceMatrix.needsUpdate = true;
+}
+
+/* ---------- exported camera data ---------- */
+const SEC = [
+  { focal: [[80, 0], [80, .0693]], camM: [[0, 0], [1, 1]], tgtM: [[0, 0], [1, 1]], pathRange: .6,
+    camPath: [[0, -16.1408, 0], [0, -7.9607, 0]], tgtPath: [[0, -9.3537, 0], [0, -.5669, 0]], cz: 16 },
+  { focal: [[65, -.0017], [80, 1]], camM: [[0, 0], [0, .596], [1, 1]], tgtM: [[0, 0], [0, .596], [1, 1]], pathRange: .82, cz: 9.5,
+    camPath: [[0, -4.7923, -23.277], [.285, -3.8584, -22.0058], [.8017, -3.729, -20.9838], [.9678, -4.6098, -20.7366], [.9688, -7.3717, -20.7359]],
+    tgtPath: [[0, -4.7923, -17.8219], [.5203, -4.4738, -17.8219], [1.2697, -4.4301, -17.8219], [1.6758, -4.8978, -17.8219], [1.7095, -5.8607, -17.8219], [1.7095, -8.4414, -17.8219]] },
+  { focal: [[80, 0], [80, .0763]], camM: [[0, 0], [1, 1]], tgtM: [[0, 0], [1, 1]], pathRange: 1, cz: 50, brownian: true,
+    camPath: [[0, 41.3504, -25], [0, -12.7566, -25]], tgtPath: [[0, 50.0032, 0], [0, -20.2228, 0]] },
+  { focal: [[80, 0], [80, .0238]], camM: [[0, 0], [1, 1]], tgtM: [[0, -.0013], [1, .8048], [1, 1]], pathRange: .99, cz: 5, brownian: true,
+    camPath: [[0, -6, 55.1432], [0, -6, -.0855], [0, -6, -1.8722], [-1.2914, -5.9606, -2.3088], [-1.7217, -5.921, -1.4372], [-1.5363, -5.8354, -.1971], [-.7147, -5.675, .7562], [.1514, -5.5373, 1.1893], [2.1304, -5.4238, 1.3347], [2.9056, -7.2787, 1.0157], [2.9056, -10.0813, 1.0157]],
+    tgtPath: [[0, -6, 61.9111], [0, -6, 56.8927], [0, -6, 16.9843], [0, -6, 5.7415], [0, -6, .0024]] }
+];
+SEC.forEach((s) => { s.camCurve = curve(s.camPath); s.tgtCurve = curve(s.tgtPath); });
+/* UI markers are [value, time]; time is the section scroll position (0..1). */
+const UI_TIMES = { 0: [0, .3686], 1: [.0818, .7162], 2: [.2892, .8273], 3: [.6809, .9287] };
+
+/* ---------- renderer and cameras ---------- */
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false });
+renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 744 ? 1.75 : 1.5));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.setSize(innerWidth, innerHeight, false);
+const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
+const IS_PHONE = innerWidth < 744;
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const cams = SEC.map(() => new THREE.PerspectiveCamera(50, innerWidth / innerHeight, .05, 2000));
+
+/* ---------- scenes ---------- */
+const scenes = [new THREE.Scene(), new THREE.Scene(), new THREE.Scene(), new THREE.Scene()];
+const updaters = [[], [], [], []];
+const radial = radialTexture();
+const T = {};
+
+function dome(scene, radius, colorFn, follow = null) {
+  const geo = new THREE.SphereGeometry(radius, 48, 32);
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: {},
+    vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: 'varying vec3 vDir; ' + colorFn
+  });
+  const m = new THREE.Mesh(geo, mat); m.renderOrder = -10; scene.add(m);
+  return m;
+}
+const SKY_COLOR = `
+  void main(){
+    vec3 d = normalize(vDir);
+    float g = smoothstep(-.5, .8, d.y);
+    vec3 c = mix(vec3(.12,.11,.13), vec3(.24,.23,.25), g);
+    gl_FragColor = vec4(c, 1.);
+  }`;
+
+function geeseSection(scene, data) { return data; }
+
+/* ==== Section 1: the vortex ==== */
+function buildS1() {
+  const s = scenes[0];
+  s.background = new THREE.Color('#1d1b1d');
+  s.fog = new THREE.Fog(new THREE.Color('#55525a'), 12, 42);
+  s.add(new THREE.HemisphereLight(0xf4f4f8, 0xc9c8cf, 2.4));
+  const dl = new THREE.DirectionalLight(0xffffff, 1.4); dl.position.set(.3, 1, .2); s.add(dl);
+  // sky disc, facing up at the camera
+  const disc = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshBasicMaterial({ map: T.sky, color: 0xcccccc, fog: false }));
+  disc.rotation.x = Math.PI / 2; disc.position.y = 0; s.add(disc);
+  // vortex loop: 8 points on a horizontal circle of radius 4.5 around the shoal empty
+  const cx = -.1145, cy = -6.0547, cz = 0, R = 4.5;
+  const pts = []; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; pts.push([cx + R * Math.cos(a), cy, cz + R * Math.sin(a)]); }
+  const loop = curve(pts, true);
+  const N = IS_PHONE ? 1000 : 2000;
+  const bird = prepGeometry(T.gooseV);
+  const mat = flapMaterial(T.gooseVMap, { amp: .16, freq: 13, emissive: 0x2a2a2e });
+  const im = instanced(bird.geometry, mat, N);
+  s.add(im);
+  const bag = [];
+  for (let i = 0; i < N; i++) bag.push({ start: Math.random(), speed: clamp(Math.random(), .5, 1), off: new THREE.Vector3(rand(-1, 1), rand(-3, 3), rand(-1, 1)), sc: rand(.3, 1) * .78 });
+  updaters[0].push((t) => {
+    mat.userData.uniforms.uTime.value = t;
+    for (let i = 0; i < N; i++) {
+      const b = bag[i];
+      const u = (b.start + t * .1 * b.speed) % 1;
+      const p = loop.getPointAt(u), tg = loop.getTangentAt(u);
+      const pos = p.clone().add(new THREE.Vector3(b.off.x, b.off.y, b.off.z));
+      im.setMatrixAt(i, basis(pos, tg, b.sc));
+    }
+    im.instanceMatrix.needsUpdate = true;
+  });
+  // snow
+  const snow = pointCloud(IS_PHONE ? 1500 : 3000, [-10, 10], [-16, 0], [-10, 10], .022, .066, .352, .6, 0);
+  s.add(snow.obj); updaters[0].push((t) => snow.tick(t));
+}
+
+/* ==== Section 2: the moon ==== */
+const SHOAL_PATHS = [
+  [[3.9386, -4.3706, -20.5378], [.2552, -6.0128, -20.299], [-4.2074, -6.1072, -19.7174]],
+  [[-4.0513, -3.9438, -18.7252], [-2.2827, -3.2139, -17.2501], [.4138, -4.7276, -13.6991]],
+  [[.8226, -3.8194, -13.3795], [3.2274, -3.8977, -15.9616], [4.6625, -5.4632, -18.9568]]
+];
+function buildS2() {
+  const s = scenes[1];
+  s.fog = new THREE.FogExp2(new THREE.Color('#1f1d20'), .022);
+  dome(s, 900, SKY_COLOR);
+  s.add(new THREE.AmbientLight(0xffffff, .25));
+  const dl = new THREE.DirectionalLight(0xffffff, 2.6); dl.position.set(-2, 3, -6); s.add(dl);
+  // moon group at the exported earth transform
+  const g = new THREE.Group();
+  g.position.set(0, -4.7923, -17.8219);
+  g.quaternion.set(-.159, 0, 0, .9873);
+  g.scale.setScalar(2.834);
+  const moonMat = new THREE.MeshStandardMaterial({ map: T.moon, roughness: 1, metalness: 0, emissive: 0xffffff, emissiveMap: T.moon, emissiveIntensity: .38 });
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(.355, 96, 64), moonMat);
+  g.add(moon); s.add(g);
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3), new THREE.MeshBasicMaterial({ map: radial, color: 0xebedf5, transparent: true, opacity: .34, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  glow.position.set(0, -4.7923, -17.8219); s.add(glow);
+  let spin = 0, drag = 0;
+  updaters[1].push((t, dt, camDelta) => {
+    spin += 1e-4 * Math.PI * 2 * Math.min(1 + Math.abs(camDelta) * 3000, 13.043) * (dt / 16) + drag;
+    drag *= .92; moon.rotation.y = spin;
+  });
+  // snowflake bokeh and dust
+  const bokeh = pointCloud(100, [-7, 7], [-11, 1], [-26, -12], .2, .6, .42, .85, .35, 7);
+  const dust = pointCloud(1200, [-10, 10], [-12, 3], [-30, -8], .015, .04, .35, .5, .5);
+  s.add(bokeh.obj, dust.obj);
+  updaters[1].push((t) => { bokeh.tick(t); dust.tick(t); });
+  // three goose shoals on the exported paths
+  const shoalMat = flapMaterial(T.gooseMap, { amp: .14, freq: 11 });
+  const shoalGeo = prepGeometry(T.goose);
+  SHOAL_PATHS.forEach((pts, si) => {
+    const c = curve(pts);
+    const N = 50, im = instanced(shoalGeo.geometry, shoalMat, N); s.add(im);
+    const bag = [];
+    for (let i = 0; i < N; i++) bag.push({ off: new THREE.Vector3(rand(-.5, .5), rand(-.35, .35), rand(-.6, .6)), jit: rand(-.06, .06), sc: rand(.22, .34), dur: rand(16, 22) });
+    updaters[1].push((t) => {
+      shoalMat.userData.uniforms.uTime.value = t;
+      bag.forEach((b, i) => {
+        const p = (t / b.dur + si * .33 + b.jit + 1) % 1;
+        const pos = c.getPointAt(p), tg = c.getTangentAt(p);
+        const edge = Math.min(p, 1 - p) / .08;
+        const sc = b.sc * clamp(edge, 0, 1);
+        im.setMatrixAt(i, basis(pos.clone().add(b.off), tg, sc));
+      });
+      im.instanceMatrix.needsUpdate = true;
+    });
+  });
+}
+
+/* ==== Section 3: frozen dawn ==== */
+const FLOCK_PATHS = [
+  [[-27.1326, -7.5064, 10.0115], [-18.4386, -5.5285, 13.842], [-5.9891, -5.7797, 13.0373], [-9.7526, -10.8618, 6.8248], [-23.2146, -11.149, 5.3777]],
+  [[-62.4246, 34.883, 36.2124], [-41.4013, 41.6774, 6.9572], [-6.7597, 39.4798, 35.2546], [-34.7444, 34.8221, 64.1752]],
+  [[-2.5218, 45.2605, 90.0159], [27.4012, 49.1621, 48.127], [76.134, 47.9214, 88.2157], [36.516, 47.6197, 129.3197]]
+];
+function buildS3() {
+  const s = scenes[2];
+  s.fog = null;
+  const DOME_FN = `
+    uniform sampler2D dawn; uniform float uSun;
+    vec3 domeCol(vec3 dir, float sunK){
+      float el = asin(clamp(dir.y,-1.,1.)); float az = atan(dir.x, dir.z);
+      float v = clamp((el - radians(-6.)) / (radians(28.) - radians(-6.)), 0., 1.);
+      float u = .5 + az / 2.3; u = abs(fract(u * .5) * 2. - 1.); u = .15 + u * .7;
+      vec3 img = texture2D(dawn, vec2(u, mix(.6, .95, v))).rgb;
+      img = mix(img, vec3(.3,.29,.31), smoothstep(radians(24.), radians(55.), el));
+      vec3 sunDir = normalize(vec3(0., mix(-.02, .06, uSun), 1.));
+      float sd = max(dot(dir, sunDir), 0.);
+      img += vec3(1., .97, .92) * (pow(sd, 900.) * 1.6 * sunK + pow(sd, 60.) * .25 + pow(sd, 8.) * .1) * mix(.55, 1., uSun);
+      return img * mix(.78, 1., uSun);
+    }`;
+  const uni = { dawn: { value: T.dawn }, uSun: { value: 0 } };
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 48, 32), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, uniforms: uni,
+    vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: DOME_FN + ' varying vec3 vDir; void main(){ gl_FragColor = vec4(domeCol(normalize(vDir), 1.), 1.); }'
+  }));
+  s.add(sky);
+  // frozen lake (approximate: lit plane tinted by the dome's horizon colour)
+  const lake = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshStandardMaterial({ color: 0xc4c4cc, roughness: .25, metalness: 0, side: THREE.DoubleSide }));
+  lake.rotation.x = -Math.PI / 2; s.add(lake);
+  const under = new THREE.Mesh(new THREE.BoxGeometry(600, 300, 600), new THREE.MeshBasicMaterial({ color: 0x121113, side: THREE.BackSide }));
+  under.position.y = -150.5; s.add(under);
+  s.add(new THREE.HemisphereLight(0xf2efe9, 0x6a6770, 2.2));
+  const dl = new THREE.DirectionalLight(0xfff5e6, 1.5); dl.position.set(0, .4, 1); s.add(dl);
+  const ice = pointCloud(IS_PHONE ? 2500 : 5000, [-40, 40], [-30, -.5], [-40, 60], .02, .07, .5, .6, 0);
+  const snowP = pointCloud(2500, [-60, 60], [-2, 70], [-40, 80], .05, .14, .45, .8, 1.2, 40);
+  s.add(ice.obj, snowP.obj);
+  updaters[2].push((t) => { ice.tick(t); snowP.tick(t); snowP.obj.visible = cams[2].position.y > -2; });
+  // two V flocks on closed loops
+  const gooseMat = flapMaterial(T.gooseMap, { amp: .14, freq: 10 });
+  const gooseGeo = prepGeometry(T.goose);
+  const loops = [curve(FLOCK_PATHS[1], true), curve(FLOCK_PATHS[2], true)];
+  [0, 1].forEach((fi) => {
+    const N = 11, im = instanced(gooseGeo.geometry, gooseMat, N); s.add(im);
+    const lap = rand(55, 70);
+    updaters[2].push((t) => {
+      gooseMat.userData.uniforms.uTime.value = t;
+      for (let i = 0; i < N; i++) {
+        const rank = Math.ceil(i / 2), side = i % 2 ? 1 : -1;
+        const back = rank * 1.5, sideways = rank * 1.6 * side * (i === 0 ? 0 : 1);
+        const u = (t / lap + fi * .5 - back / 200) % 1;
+        const p = loops[fi].getPointAt((u + 1) % 1), tg = loops[fi].getTangentAt((u + 1) % 1);
+        const lateral = new THREE.Vector3().crossVectors(tg, up).normalize().multiplyScalar(sideways);
+        im.setMatrixAt(i, basis(p.clone().add(lateral), tg, 1.55));
+      }
+      im.instanceMatrix.needsUpdate = true;
+    });
+  });
+  // sun billboard (visible only above the ice)
+  const sunMat = new THREE.MeshBasicMaterial({ map: radial, color: 0xfff7eb, transparent: true, opacity: .45, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const sun = new THREE.Mesh(new THREE.PlaneGeometry(430, 430), sunMat); s.add(sun);
+  updaters[2].push((t, dt, cam, sc) => {
+    uni.uSun.value = smooth(0, .7, sc);
+    sun.position.set(0, mix(-.02, .06, uni.uSun.value) * 1400, 1400);
+    sun.lookAt(cams[2].position);
+    sun.visible = cams[2].position.y > 0;
+  });
+}
+function mix(a, b, t) { return a + (b - a) * t; }
+
+/* ==== Section 4: the creature pass ==== */
+const OWL = [[.2293,-5.782,.121,.1302],[-2.4474,-4.9895,-1.0082,.1053],[-4.0729,-7.0073,-.5384,.1165],[.0943,-7.2004,-1.3249,.1216],[-2.7921,-6.1997,-2.9492,.1165],[-5.4375,-5.3861,-.6226,.1053],[-.2489,-5.3505,-2.7199,.07],[.9414,-4.1919,-1.9893,.07],[-2.8148,-7.8463,-2.4112,.1165],[1.0631,-6.0137,-1.8668,.1216],[-2.2466,-5.405,.8027,.0577]];
+const BUNT = [[0,-5.7859,24.6423,.2312],[-2.2518,-4.9732,24.6505,.2312],[.8212,-6.878,22.9805,.2312],[-2.2213,-6.8306,23.4943,.2069],[3.6298,-5.9894,28.446,.2106],[1.1569,-4.2863,28.9657,.316],[3.8022,-6.7705,27.2957,.1524],[6.5491,-4.5357,30.8806,.2067],[1.5946,-6.4361,27.7526,.2312],[2.4595,-4.2909,25.8272,.2312],[-2.5749,-6.195,27.4209,.2312],[-4.9109,-5.4137,28.3336,.1828],[-1.3317,-3.9771,27.0224,.1971],[-1.4299,-7.7107,29.5103,.2016],[-4.9688,-6.5413,27.1204,.2696],[-5.171,-4.834,24.7626,.2312],[-1.774,-8.2432,25.9394,.2312],[-4.663,-6.7618,23.5495,.2312],[1.3503,-5.3962,22.9211,.1732],[-2.7071,-7.0425,20.9801,.1381],[-.0917,-4.2971,21.3226,.2312],[-2.261,-4.2971,22.2908,.2312],[4.0247,-6.1294,25.0441,.2312],[2.059,-7.1834,21.8016,.1624],[1.1007,-3.5457,25.981,.2312],[-4.3559,-5.926,21.8712,.2312],[-2.4112,-5.2812,30.1083,.1832],[2.0823,-5.2812,31.4068,.2312],[4.218,-5.2812,31.3556,.1867],[4.6426,-5.0472,23.7933,.2312],[-.44,-8.5672,22.3821,.2312],[3.1051,-6.5197,21.4927,.2312],[4.0544,-3.6935,22.8033,.2312],[2.6659,-4.5139,22.3837,.2312],[-3.4825,-8.5197,22.8959,.2312],[2.541,-8.4596,26.6973,.2312],[-2.6912,-9.3999,28.9119,.2312],[-3.0352,-9.9323,25.341,.2312],[-5.9242,-8.4509,22.9511,.2312],[-3.9683,-8.7316,20.3817,.2312],[2.5278,-8.4619,23.711,.2312],[3.9361,-7.9837,23.4021,.2312],[5.6959,-6.9469,29.3327,.3211],[6.2892,-8.1672,27.7917,.2312],[5.486,-5.2337,26.9607,.2312],[6.1611,-7.1331,25.9465,.2312],[-1.9691,-3.5924,19.966,.2312],[-5.1783,-4.2725,20.0227,.2312]];
+const GEESE = [[.1138,-5.7676,12.7738,1.9212],[1.4285,-4.6984,12.6585,1.9212],[-1.0139,-4.7221,13.216,1.9212],[-.6342,-7.1794,11.3642,1.6552],[3.4916,-5.6152,15.1383,1.7686],[1.7018,-5.2768,15.1899,1.6598],[1.6132,-6.4381,13.9864,1.8559],[-.7057,-6.598,14.9674,1.9212],[-2.8856,-5.6877,14.9336,1.3729],[-3.43,-6.4319,13.5592,1.9212],[.0739,-3.7788,16.3381,1.7491],[1.6777,-4.7223,9.3552,1.6867],[-4.1761,-4.2918,11.9982,1.9212],[-2.3848,-5.2006,10.2251,1.9212],[2.9686,-5.0278,11.6784,2.2222],[3.0857,-6.671,12.7267,1.8673],[.5983,-7.6241,10.5265,1.8043],[-3.5056,-7.1185,12.4202,1.9212],[-.9026,-4.0141,9.7944,1.2101],[-1.5319,-7.6983,8.4687,1.9212],[1.4491,-7.0915,11.5896,1.0193],[4.4543,-4.4849,13.3211,1.236],[6.0889,-5.6562,15.8013,1.9212],[4.5452,-5.0559,15.8529,1.4639],[4.4719,-6.1775,14.6494,2.1843],[5.5659,-5.0687,12.3415,1.9212],[5.8308,-6.2035,13.3897,1.9212],[3.1702,-7.6922,11.1896,2.3304],[4.1145,-7.1099,12.2527,1.4928],[-.1559,-2.8256,12.0241,1.9778],[-2.771,-3.6005,12.4697,1.9212],[-.3495,-2.7697,8.6877,1.9212],[-4.1671,-2.9474,11.3307,1.9212],[-4.2725,-4.0501,9.5577,1.4424],[2.029,-3.4754,11.061,1.9212],[-1.9834,-3.3317,9.1262,1.9212],[1.0502,-3.0854,14.2267,1.9212],[6.4394,-3.3154,15.6416,1.9212],[4.1768,-2.9055,16.1204,1.9212],[5.8729,-3.4915,12.3384,1.9212],[1.9681,-1.4229,14.9813,1.9212],[-.9095,-3.543,13.6395,2.1978],[7.6325,-3.7812,14.6616,1.9212],[4.3715,-3.019,12.8502,1.4155],[9.0366,-3.3564,16.3047,1.9212],[-5.8058,-5.7817,14.9336,1.9212],[-5.9095,-6.9551,13.559,1.5371],[-3.8026,-5.448,8.2707,1.9212],[-3.7761,-7.9437,11.44,1.6547],[-4.8839,-7.1854,8.9016,1.443],[.4452,-8.0283,8.9016,1.9212],[3.1838,-7.8373,8.9016,1.9212],[3.8984,-2.813,11.061,1.9212],[6.0081,-7.4162,12.2527,1.9212],[-4.1876,-8.1582,8.4687,1.9212],[-6.6309,-6.2076,10.9143,1.9212]];
+const Q_UP = [0, -.866, 0, .5], Q_GOOSE = [0, .5, 0, .866];
+function buildS4() {
+  const s = scenes[3];
+  s.fog = new THREE.Fog(new THREE.Color('#2b292c'), 6, 60);
+  dome(s, 900, `void main(){ vec3 d = normalize(vDir); vec3 c = mix(vec3(.23,.21,.23), vec3(.36,.35,.37), smoothstep(-.5,.8,d.y)); gl_FragColor = vec4(c,1.); }`);
+  // cloud layer
+  const clouds = new THREE.Mesh(new THREE.SphereGeometry(800, 48, 32), new THREE.ShaderMaterial({
+    side: THREE.BackSide, transparent: true, depthWrite: false, uniforms: { map: { value: T.sky }, uTime: { value: 0 } },
+    vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `uniform sampler2D map; uniform float uTime; varying vec3 vDir;
+      void main(){ vec3 d = normalize(vDir); vec2 uv = d.xz / (abs(d.y) + .35) * .35 + .5 + vec2(uTime * .002, 0.);
+        vec3 c = texture2D(map, uv).rgb * .62;
+        float a = smoothstep(-.05, .25, d.y) * .55 + smoothstep(.05, -.35, d.y) * .25;
+        gl_FragColor = vec4(c, a); }`
+  }));
+  s.add(clouds);
+  s.add(new THREE.HemisphereLight(0xf1f2f6, 0x9d9ba3, 2.5));
+  const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(-.4, 1, -.6); s.add(dl);
+  // reveal groups
+  const owlMat = flapMaterial(T.gooseMap, { amp: .035, freq: 2.2 });
+  const buntMat = flapMaterial(T.buntMap, { amp: .2, freq: 24 });
+  const gMat = flapMaterial(T.gooseMap, { amp: .13, freq: 10 });
+  const owlG = prepGeometry(T.owl, { turnOwl: true }), buntG = prepGeometry(T.bunt), gG = prepGeometry(T.goose);
+  const owl = instanced(owlG.geometry, owlMat, OWL.length), bunt = instanced(buntG.geometry, buntMat, BUNT.length), geese = instanced(gG.geometry, gMat, GEESE.length);
+  setFromList(owl, OWL, Q_UP, Math.PI, 14); setFromList(bunt, BUNT, Q_UP, Math.PI, 1.7); setFromList(geese, GEESE, Q_GOOSE, 0, .33);
+  s.add(owl, bunt, geese);
+  // crystal sprites: one quadrant of the 2x2 sheet
+  const quad = (q) => { const t = T.crystal.clone(); t.repeat.set(.5, .5); t.offset.set((q % 2) * .5, Math.floor(q / 2) * .5); t.needsUpdate = true; return t; };
+  const crystalMats = [0, 1, 2, 3].map((q) => new THREE.SpriteMaterial({ map: quad(q), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false }));
+  const sprites = [];
+  const big = new THREE.Sprite(crystalMats[0]); big.scale.setScalar(2.6); big.position.set(0, -6, 39.6839); s.add(big); sprites.push({ sp: big, base: 2.6 });
+  for (let i = 0; i < 46; i++) {
+    const sp = new THREE.Sprite(crystalMats[i % 4]);
+    const z = rand(30, 80), a = Math.random() * Math.PI * 2, r = rand(.9, 4.5) * (z - 22) / 25;
+    sp.position.set(Math.cos(a) * r, -6 + Math.sin(a) * r * .7, z);
+    const sc = rand(.2, .75); sp.scale.setScalar(sc); s.add(sp); sprites.push({ sp, base: sc, spin: rand(-.15, .15) });
+  }
+  // motes and wind lines
+  const motes = pointCloud(3000, [-8, 8], [-12, 0], [-6, 62], .01, .035, .32, .5, 0);
+  s.add(motes.obj);
+  const lineGeo = new THREE.BufferGeometry(); const lp = [];
+  for (let i = 0; i < 130; i++) { const x = rand(-8, 8), y = rand(-10, 2), z = rand(-6, 60), l = rand(1.5, 5); lp.push(x, y, z, x, y, z + l); }
+  lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
+  const lineMat = new THREE.LineBasicMaterial({ color: 0xd3d5db, transparent: true, opacity: .12 });
+  const lines = new THREE.LineSegments(lineGeo, lineMat); s.add(lines);
+  updaters[3].push((t, dt, cam, sc) => {
+    clouds.material.uniforms.uTime.value = t;
+    owlMat.userData.uniforms.uTime.value = t; buntMat.userData.uniforms.uTime.value = t; gMat.userData.uniforms.uTime.value = t;
+    const rv = (a, b) => smooth(a, b, sc);
+    const rev = { particles: rv(.37, .37 + .08), bunt: rv(.42, .42 + .08), geese: rv(.62, .62 + .08), owl: rv(.78, .78 + .08) };
+    owl.material.opacity = rev.owl; owl.visible = rev.owl > .01;
+    bunt.material.opacity = rev.bunt; bunt.visible = rev.bunt > .01;
+    geese.material.opacity = rev.geese; geese.visible = rev.geese > .01;
+    motes.obj.material.opacity = .32 * rev.particles; lineMat.opacity = .12 * rev.particles;
+    lines.position.z = -((t * .8) % 8);
+    crystalMats.forEach((m) => (m.opacity = .6));
+    sprites.forEach((o) => { if (o.spin) o.sp.material.rotation = (o.sp.material.rotation || 0) + o.spin * dt / 1000; });
+    motes.tick(t);
+    // birds drift and bob
+    const dr = t * .35;
+    owl.position.y = Math.sin(dr) * .25 * .4; bunt.position.y = Math.sin(t * .6) * .12 * .4; geese.position.y = Math.sin(t * .6) * .2 * .4;
+  });
+}
+
+/* ---------- point clouds (soft sprites) ---------- */
+function pointCloud(n, xr, yr, zr, smin, smax, opacity, soft, fall, wrap = 0) {
+  const pos = new Float32Array(n * 3), size = new Float32Array(n), ph = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    pos[i * 3] = rand(xr[0], xr[1]); pos[i * 3 + 1] = rand(yr[0], yr[1]); pos[i * 3 + 2] = rand(zr[0], zr[1]);
+    size[i] = rand(smin, smax); ph[i] = Math.random();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({ map: radial, size: smax, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: true, alphaTest: .01 });
+  const obj = new THREE.Points(g, mat);
+  const base = pos.slice();
+  return {
+    obj,
+    tick(t) {
+      if (!fall && !wrap) return;
+      for (let i = 0; i < n; i++) {
+        const y = base[i * 3 + 1] - ((t * fall * (.4 + .6 * ph[i])) % (yr[1] - yr[0]));
+        pos[i * 3 + 1] = yr[0] + ((y - yr[0]) % (yr[1] - yr[0]) + (yr[1] - yr[0])) % (yr[1] - yr[0]);
+        pos[i * 3] = base[i * 3] + Math.sin(t * .3 + ph[i] * 6.28) * .25 * fall;
+      }
+      g.attributes.position.needsUpdate = true;
+    }
+  };
+}
+
+/* ---------- transitions and post ---------- */
+const rtOpts = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
+const RT_A = new THREE.WebGLRenderTarget(innerWidth, innerHeight, rtOpts);
+const RT_B = new THREE.WebGLRenderTarget(innerWidth, innerHeight, rtOpts);
+const RT_M = new THREE.WebGLRenderTarget(innerWidth, innerHeight, rtOpts);
+const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const quadGeo = new THREE.PlaneGeometry(2, 2);
+const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+const transMat = new THREE.ShaderMaterial({
+  uniforms: { tA: { value: null }, tB: { value: null }, uP: { value: 0 }, uType: { value: 0 }, uAspect: { value: 1 }, uOrigin: { value: new THREE.Vector2(.5, .5) }, uReveal: { value: 1 } },
+  vertexShader: VS,
+  fragmentShader: `uniform sampler2D tA, tB; uniform float uP, uType, uAspect, uReveal; uniform vec2 uOrigin; varying vec2 vUv;
+    float lum(vec3 c){ return dot(c, vec3(.2126,.7152,.0722)); }
+    mat2 rot(float a){ return mat2(cos(a), -sin(a), sin(a), cos(a)); }
+    void main(){
+      vec3 from = texture2D(tA, vUv).rgb, to = texture2D(tB, vUv).rgb;
+      if (uType < .5) {
+        // soft circle reveal from centre
+        vec2 c = (vUv - .5) * vec2(uAspect, 1.);
+        float d = length(c);
+        float r = mix(-.4, length(vec2(.5 * uAspect, .5)) + .4, uP);
+        float edge = .4 - (1. - lum(from)) * .3;
+        float m = 1. - smoothstep(r - edge, r + edge, d);
+        gl_FragColor = vec4(mix(from, to, m), 1.);
+      } else if (uType < 1.5) {
+        // tilted line wipe from below
+        vec2 mirror = vec2(-(1. - vUv.x), vUv.y);
+        float angle = mix(.23, 0., clamp(uP, 0., .98) / .98);
+        vec2 coords = rot(angle) * mirror;
+        float m = 1. - smoothstep(-.001, .001, coords.y - uP);
+        gl_FragColor = vec4(mix(from, to, m), 1.);
+      } else {
+        // magnifier: circle reveal around the lens, with the old scene zooming out and the new one pinched and rippled
+        vec2 o = uOrigin;
+        vec2 p = vUv - o; vec2 cc = p * vec2(uAspect, 1.);
+        float dist = length(cc);
+        float r = uP * 1.2;
+        float mask = smoothstep(r - .06, r - .03, dist);
+        float zf = mix(1., .5, uP);
+        vec3 fromZ = texture2D(tA, o + p * zf).rgb;
+        float pinch = mix(.6, 0., clamp(uP, .35, 1.) * 0. + smoothstep(.35, 1., uP));
+        float rip = cos(dist * 20. - uP * 6.) * .01 * (1. - smoothstep(.2, .7, uP));
+        vec3 toZ = texture2D(tB, o + p * mix(.62, 1., uP) + normalize(p + 1e-5) * rip * pinch).rgb;
+        gl_FragColor = vec4(mix(fromZ, toZ, mask), 1.);
+      }
+    }`,
+  depthTest: false, depthWrite: false
+});
+const transMesh = new THREE.Mesh(quadGeo, transMat);
+const transScene = new THREE.Scene(); transScene.add(transMesh);
+
+const postMat = new THREE.ShaderMaterial({
+  uniforms: { tex: { value: null }, uVig: { value: 0 }, uVel: { value: new THREE.Vector2() }, uTime: { value: 0 } },
+  vertexShader: VS,
+  fragmentShader: `uniform sampler2D tex; uniform float uVig, uTime; varying vec2 vUv;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){
+      vec2 uv = vUv;
+      vec2 d = uv - .5;
+      vec3 col = vec3(0.);
+      float ca = .032 * 1.46;
+      for (int k = 0; k < 5; k++) {
+        float t = float(k) / 4.;
+        vec2 s = .5 + d * (1. + (-ca) * dot(d, d) * t);
+        vec3 w = vec3(1. - t, 1. - abs(t - .5) * 2., t);
+        col += texture2D(tex, s).rgb * w;
+      }
+      col /= vec3(2.5, 2.5, 2.5);
+      col = pow(max(col, 0.), vec3(1. / 2.2));
+      float v = smoothstep(.85, .2, length(uv - .5) * 1.15);
+      col = mix(vec3(14., 13., 15.) / 255., col, mix(1., v, uVig));
+      float g = hash(gl_FragCoord.xy + fract(uTime) * 100.) - .5;
+      col += g * .152 * (col * (1. - col)) * 2.;
+      gl_FragColor = vec4(col, 1.);
+    }`,
+  depthTest: false, depthWrite: false
+});
+const postMesh = new THREE.Mesh(quadGeo, postMat);
+const postScene = new THREE.Scene(); postScene.add(postMesh);
+
+/* ---------- scroll mapping ---------- */
+let target = 0, smoothY = 0;
+const vh = () => innerHeight / 100;
+function ranges() {
+  const v = innerHeight;
+  const top = [0, 300 * v / 100, 1000 * v / 100, 1600 * v / 100];
+  const h = [300, 700, 600, 1000].map((x) => x * v / 100);
+  const bottom = top.map((t, i) => t + h[i]);
+  return { top, bottom, h, v };
+}
+function secProgress(i, y) {
+  const { top, bottom, v } = ranges();
+  let s, e;
+  if (i === 0) { s = 0; e = bottom[0] + .35 * v; }
+  else if (i === 1) { s = top[1] - .35 * v; e = bottom[1] + .35 * v; }
+  else if (i === 2) { s = top[2] - .35 * v; e = bottom[2] + 1.2 * v; }
+  else { s = top[3] - v; e = bottom[3] - v; }
+  return clamp((y - s) / Math.max(1, e - s), 0, 1);
+}
+const TRANS = () => {
+  const { top, bottom, v } = ranges();
+  return [
+    { a: bottom[0] - .75 * v, b: top[1] + .75 * v, from: 0, to: 1, type: 0 },
+    { a: bottom[1] - .75 * v, b: top[2] + .75 * v, from: 1, to: 2, type: 1 },
+    { a: bottom[2] - 1.2 * v, b: top[3] + v, from: 2, to: 3, type: 2 }
+  ];
+};
+
+/* ---------- camera ---------- */
+const cameraKinds = [];
+let mouseX = 0, mouseY = 0, sx = 0, sy = 0, lastT = 0;
+let dragVel = 0;
+addEventListener('pointermove', (e) => { mouseX = e.clientX / innerWidth * 2 - 1; mouseY = -(e.clientY / innerHeight * 2 - 1); });
+function placeCamera(i, sp, dt) {
+  const sec = SEC[i], cam = cams[i];
+  const camPath = sp * sec.pathRange;
+  const cp = mapM(sec.camM, camPath), tp = mapM(sec.tgtM, camPath);
+  const fl = mapM(sec.focal, camPath);
+  const pos = sec.camCurve.getPointAt(clamp(cp, 0, 1)), look = sec.tgtCurve.getPointAt(clamp(tp, 0, 1));
+  let zoff = sec.cz;
+  if (i === 1) zoff = 2.5 * (1 - clamp(sp / .3, 0, 1)) + 0;
+  cam.fov = 2 * Math.atan(50 / Math.max(innerWidth / innerHeight, 1) / fl) * 180 / Math.PI;
+  cam.aspect = innerWidth / innerHeight;
+  cam.updateProjectionMatrix();
+  cam.position.copy(pos);
+  cam.lookAt(look);
+  if (zoff && !IS_TOUCH) {
+    sx += (mouseX - sx) * .032 * (dt / 16);
+    sy += (mouseY - sy) * .032 * (dt / 16);
+    cam.translateZ(-zoff);
+    cam.rotateY(sx * .024); cam.rotateX(sy * .024);
+    cam.translateZ(zoff);
+  }
+  return { camDelta: cp - (cam.userData.lastCp ?? cp) };
+}
+
+/* ---------- text blocks ---------- */
+const blocks = [...document.querySelectorAll('.blk')];
+function updateBlocks(scrollInfo) {
+  blocks.forEach((b) => {
+    const sec = +b.closest('.layer').id.slice(-1) - 1;
+    const p = secProgress(sec, scrollInfo.y);
+    const s = parseFloat(b.dataset.s), inW = parseFloat(b.dataset.in), vis = parseFloat(b.dataset.vis), out = parseFloat(b.dataset.out);
+    const inP = clamp((p - (s - inW)) / Math.max(1e-6, inW), 0, 1) ;
+    const outP = clamp((p - (s + vis)) / Math.max(1e-6, out), 0, 1);
+    b.style.opacity = (inP * (1 - outP)).toFixed(3);
+    b.style.transform = (b.classList.contains('center') ? 'translate(-50%,' : 'translate(0,') + '0)';
+    const dy = (1 - inP) * 30;
+    b.style.translate = `0 ${dy}px`;
+  });
+}
+
+/* ---------- transition/scene selection ---------- */
+function renderFrame(now, dt) {
+  const t = now / 1000;
+  const y = window.scrollY;
+  smoothY += (y - smoothY) * .08;
+  const sY = smoothY;
+  const trans = TRANS().find((tr) => sY >= tr.a && sY <= tr.b);
+  const progress = (i) => secProgress(i, sY);
+  const idx = trans ? -1 : (sY < TRANS()[0].a ? 0 : sY < TRANS()[1].a ? 1 : sY < TRANS()[2].a ? 2 : 3);
+  // camera for each section (kept in sync for the transition's both sides)
+  const camInfo = [0, 1, 2, 3].map((i) => placeCamera(i, progress(i), dt));
+  updaters.forEach((list, si) => list.forEach((fn) => fn(t, dt, cams[si], progress(si))));
+  updateBlocks({ y: sY });
+  if (!trans) {
+    renderer.setRenderTarget(RT_M);
+    renderer.render(scenes[idx], cams[idx]);
+    postMat.uniforms.tex.value = RT_M.texture;
+    postMat.uniforms.uVig.value = [1, .3, .6, .75][idx];
+  } else {
+    renderer.setRenderTarget(RT_A); renderer.render(scenes[trans.from], cams[trans.from]);
+    renderer.setRenderTarget(RT_B); renderer.render(scenes[trans.to], cams[trans.to]);
+    const p = clamp((sY - trans.a) / Math.max(1, trans.b - trans.a), 0, 1);
+    const eased = p * p * (3 - 2 * p);
+    transMat.uniforms.tA.value = RT_A.texture; transMat.uniforms.tB.value = RT_B.texture;
+    transMat.uniforms.uP.value = eased; transMat.uniforms.uType.value = trans.type;
+    transMat.uniforms.uAspect.value = innerWidth / innerHeight;
+    if (trans.type === 2) {
+      const m = document.getElementById('mag').getBoundingClientRect();
+      transMat.uniforms.uOrigin.value.set((m.left + m.width / 2) / innerWidth, 1 - (m.top + m.height / 2) / innerHeight);
+    }
+    renderer.setRenderTarget(RT_M); renderer.render(transScene, quadCam);
+    postMat.uniforms.tex.value = RT_M.texture; postMat.uniforms.uVig.value = 1;
+  }
+  postMat.uniforms.uTime.value = t;
+  renderer.setRenderTarget(null);
+  renderer.render(postScene, quadCam);
+  requestAnimationFrame((n) => renderFrame(n, 16));
+}
+
+/* ---------- resize ---------- */
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  [RT_A, RT_B, RT_M].forEach((r) => r.setSize(innerWidth, innerHeight));
+  cams.forEach((c) => { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); });
+});
+
+/* ---------- loader ---------- */
+const arc = document.getElementById('arc'), pct = document.getElementById('pct');
+function setProgress(f) { arc.style.strokeDashoffset = (301.6 * (1 - f)).toFixed(2); pct.textContent = Math.round(f * 100) + '%'; }
+
+async function loadAll() {
+  const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+  const tasks = [
+    ['sky', () => tex(URL_SKY)], ['moon', () => tex(URL_MOON)], ['dawn', () => tex(URL_DAWN)], ['crystal', () => tex(URL_CRYSTAL)],
+    ['gooseV', () => loader.loadAsync(URL_GOOSE_V)], ['goose', () => loader.loadAsync(URL_GOOSE)],
+    ['bunt', () => loader.loadAsync(URL_BUNT)], ['owl', () => loader.loadAsync(URL_OWL)]
+  ];
+  let done = 0;
+  const results = await Promise.all(tasks.map(([k, f]) => f().then((r) => { done++; setProgress(done / tasks.length); return [k, r]; })));
+  results.forEach(([k, r]) => (T[k] = r));
+  T.gooseVMap = T.gooseV.scene.getObjectByProperty('isMesh', true)?.material?.map || null;
+  T.gooseMap = T.goose.scene.getObjectByProperty('isMesh', true)?.material?.map || null;
+  T.buntMap = T.bunt.scene.getObjectByProperty('isMesh', true)?.material?.map || null;
+  T.sky.wrapS = T.sky.wrapT = THREE.MirroredRepeatWrapping;
+  T.dawn.wrapS = THREE.MirroredRepeatWrapping;
+  return true;
+}
+
+/* ---------- start ---------- */
+(async function start() {
+  gsap.registerPlugin(ScrollTrigger, CustomEase);
+  await loadAll();
+  buildS1(); buildS2(); buildS3(); buildS4();
+  setProgress(1);
+  requestAnimationFrame((n) => renderFrame(n, 16));
+  const loaderEl = document.getElementById('loader');
+  setTimeout(() => loaderEl.classList.add('done'), 800);
+  gsap.to('#prompt', { opacity: 1, duration: 1.5, delay: 2.5 });
+  document.getElementById('menuOpen').addEventListener('click', () => document.getElementById('menu').classList.add('open'));
+  document.getElementById('menuClose').addEventListener('click', () => document.getElementById('menu').classList.remove('open'));
+  // sound: brown-noise wind through a lowpass, toggled by the sound button
+  let audio = null;
+  const soundBtn = document.getElementById('sound');
+  const toggleSound = () => {
+    if (!audio) {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const buf = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
+      const d = buf.getChannelData(0); let last = 0;
+      for (let i = 0; i < d.length; i++) { last = (last + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+      const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600;
+      const lfo = ctx.createOscillator(); lfo.frequency.value = .07;
+      const lfoGain = ctx.createGain(); lfoGain.gain.value = 260; lfo.connect(lfoGain); lfoGain.connect(lp.frequency);
+      const gain = ctx.createGain(); gain.gain.value = 0;
+      src.connect(lp); lp.connect(gain); gain.connect(ctx.destination);
+      src.start(); lfo.start();
+      gain.gain.linearRampToValueAtTime(.5, ctx.currentTime + .8);
+      audio = { ctx, gain, on: true };
+      soundBtn.classList.add('on');
+    } else {
+      audio.on = !audio.on;
+      audio.gain.gain.linearRampToValueAtTime(audio.on ? .5 : 0, audio.ctx.currentTime + .4);
+      soundBtn.classList.toggle('on', audio.on);
+    }
+  };
+  soundBtn.addEventListener('click', toggleSound);
+  document.getElementById('loader').addEventListener('click', () => { if (!audio) toggleSound(); }, { once: true });
+  soundBtn.innerHTML = '<i></i><i></i><i></i><i></i>';
+  // intro: camera pushes from 3 units out to rest in the first section
+  if (!REDUCED) { cams[0].userData.intro = 3; }
+})().catch((err) => {
+  console.error(err);
+  document.getElementById('pct').textContent = 'Could not load assets';
+});
+</script>
+</body>
+</html>
