@@ -57,6 +57,8 @@ page = st.session_state.get("nav", "Welcome")
 if page == "Welcome":
     components.iframe("/app/static/landing.html", height=900, scrolling=False)
     st.stop()
+if page == "Dashboard":
+    components.iframe("/app/static/hero3d.html", height=260, scrolling=False)
 try:
     views.VIEWS[page]()
 except Exception as exc:  # noqa: BLE001 - keep the app usable after an unexpected error

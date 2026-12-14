@@ -264,3 +264,16 @@ div[role="radiogroup"] > label p { color: #FFFFFF !important; font-size: 1rem !i
   .hero-sub { font-size: 1.05rem !important; }
 }
 """
+
+# ---- v21: 3D-style depth for app cards and buttons ----
+CSS += """
+.card, [data-testid="stExpander"] {
+  transform-style: preserve-3d; transition: transform .35s cubic-bezier(.2,.7,.2,1), box-shadow .35s ease, border-color .35s ease !important; }
+.card:hover {
+  transform: perspective(900px) translateY(-4px) rotateX(2deg);
+  box-shadow: 0 22px 40px -18px rgba(128,96,201,.55), 0 0 0 1px rgba(188,168,239,.35) inset !important; }
+.stat { text-shadow: 0 2px 14px rgba(128,96,201,.45); }
+.stButton > button { transition: transform .2s ease, box-shadow .2s ease, background .2s ease !important; }
+.stButton > button:hover { transform: translateY(-2px); box-shadow: 0 10px 22px -10px rgba(128,96,201,.9); }
+.hero-visual, .project-head { box-shadow: 0 30px 60px -30px rgba(128,96,201,.55); }
+"""
