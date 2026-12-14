@@ -1,4 +1,4 @@
-"""Server-side LLM client for Gemini or Groq. Keys are read from environment variables only."""
+"""Server-side LLM client for Gemini or Groq. Keys come from environment variables or Streamlit Secrets."""
 from __future__ import annotations
 
 import json
@@ -11,6 +11,19 @@ import requests
 from lunara.config import Settings, get_settings
 from lunara.errors import MalformedOutput, ProviderError, ProviderNotConfigured
 
+
+def _secret(name: str) -> str:
+    """Read an API key from the environment, or from Streamlit Secrets (Streamlit Cloud)."""
+    value = os.getenv(name, "").strip()
+    if value:
+        return value
+    try:
+        import streamlit as st
+        return str(st.secrets.get(name, "")).strip()
+    except Exception:
+        return ""
+
+
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 RETRYABLE = {429, 500, 502, 503, 504}
@@ -18,9 +31,9 @@ RETRYABLE = {429, 500, 502, 503, 504}
 
 def available_providers(settings: Settings | None = None) -> list[str]:
     found = []
-    if os.getenv("GEMINI_API_KEY", "").strip():
+    if _secret("GEMINI_API_KEY"):
         found.append("gemini")
-    if os.getenv("GROQ_API_KEY", "").strip():
+    if _secret("GROQ_API_KEY"):
         found.append("groq")
     return found
 
@@ -97,7 +110,7 @@ def _post(url: str, headers: dict[str, str], body: dict[str, Any], settings: Set
 
 
 def _call_gemini(system: str, prompt: str, settings: Settings) -> str:
-    key = os.environ["GEMINI_API_KEY"]
+    key = _secret("GEMINI_API_KEY")
     body = {
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
@@ -113,7 +126,7 @@ def _call_gemini(system: str, prompt: str, settings: Settings) -> str:
 
 
 def _call_groq(system: str, prompt: str, settings: Settings) -> str:
-    key = os.environ["GROQ_API_KEY"]
+    key = _secret("GROQ_API_KEY")
     body = {
         "model": settings.groq_model,
         "temperature": 0.2,

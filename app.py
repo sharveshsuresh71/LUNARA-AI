@@ -38,7 +38,7 @@ st.set_page_config(
 )
 st.markdown(f"<style>{CSS}</style>", unsafe_allow_html=True)
 
-st.session_state.setdefault("nav", "Welcome")
+st.session_state.setdefault("nav", "Dashboard")
 _qnav = st.query_params.get("nav")
 if _qnav in views.PAGES:
     st.session_state["nav"] = _qnav
@@ -53,9 +53,14 @@ with st.sidebar:
                     f'<p class="doc-title" style="font-size:.9rem">{active["title"][:60]}</p>',
                     unsafe_allow_html=True)
 
-page = st.session_state.get("nav", "Welcome")
+page = st.session_state.get("nav", "Dashboard")
 if page == "Welcome":
-    components.iframe("/app/static/landing.html", height=900, scrolling=False)
+    _landing = BASE_DIR / "static" / "landing.html"
+    if _landing.exists():
+        components.iframe("/app/static/landing.html", height=900, scrolling=False)
+    else:
+        st.warning("The Welcome page file (static/landing.html) is missing from the app. "
+                   "Upload the static folder to GitHub, then reboot the app. The other pages still work.")
     st.stop()
 if page == "Dashboard":
     components.iframe("/app/static/hero3d.html", height=260, scrolling=False)
