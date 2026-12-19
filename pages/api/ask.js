@@ -7,8 +7,8 @@ const NOT_FOUND = "Not found in the uploaded document.";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Use POST" });
-  const question = String(req.body?.question || "").trim();
-  const chunks = Array.isArray(req.body?.chunks) ? req.body.chunks : [];
+  const question = String(req.body?.question || "").trim().slice(0, 1000);
+  const chunks = Array.isArray(req.body?.chunks) ? req.body.chunks.slice(0, 300).map((c) => ({ page: Number(c.page) || 1, text: String(c.text || "").slice(0, 5000) })) : [];
   if (!question) return res.status(400).json({ error: "Ask a question first." });
   const top = retrieve(chunks, question, 5);
   if (!top.length) return res.json({ answer: NOT_FOUND, quote: "", page: null });
