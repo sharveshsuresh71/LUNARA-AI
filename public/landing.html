@@ -16,7 +16,7 @@
 <script src="./vendor/gsap/CustomEase.min.js"></script>
 <script src="./vendor/lenis/lenis.min.js"></script>
 <style>
-:root{--ink:#F8F6FC;--silver:#E6E0F2;--cool:#A7A0B6;--warm:#5d585b;--dark:#100D19;--vig:#0e0d0f;--lav:#BCA8EF;--purple:#8F6FE0}
+:root{--ink:#F8F6FC;--silver:#E7E1F2;--cool:#BDB4D0;--warm:#BDB4D0;--dark:#171126;--vig:#171126;--lav:#B9A0F5;--purple:#8F6FE0}
 html{font-size:clamp(12px,.6944vw,16px)}
 @media (max-width:1023px){html{font-size:13px}}
 @media (max-width:743px){html{font-size:12px}}
@@ -26,7 +26,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 html.locked{overflow:hidden}
 .layer{position:fixed;inset:0;z-index:10;pointer-events:none;visibility:hidden;opacity:0}
 .layer.on{visibility:visible;opacity:1}
-#loader{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(circle at 50% 50%,#3b383b 0%,#1f1d1f 70%);cursor:pointer}
+#loader{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(circle at 50% 50%,#352A4D 0%,#211A32 48%,#171126 100%);cursor:pointer}
 #loader .ring{position:relative;width:9rem;height:9rem}
 #loader svg{width:100%;height:100%;transform:rotate(-90deg)}
 #loader circle{fill:none;stroke-width:1}
@@ -37,7 +37,7 @@ html.locked{overflow:hidden}
 #stage{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;display:block}
 #frame{position:fixed;inset:0;z-index:20;pointer-events:none}
 .logo{position:absolute;left:2.6rem;top:2.2rem;display:flex;align-items:center;gap:.9rem}
-.logo .word{font-weight:700;font-size:1.05rem;letter-spacing:.2em;line-height:1.15;text-transform:uppercase;color:#F8F6FC}.logo .word b{color:#BCA8EF;font-weight:700}
+.logo .word{font-weight:700;font-size:1.05rem;letter-spacing:.2em;line-height:1.15;text-transform:uppercase;color:#F8F6FC}.logo .word b{color:#B9A0F5;font-weight:700}
 .hair{position:absolute;left:15rem;right:6.4rem;top:2.85rem;height:1px;background:linear-gradient(90deg,rgba(188,168,239,0),rgba(188,168,239,.5) 12%,rgba(188,168,239,.5) 88%,rgba(188,168,239,.1))}
 .vnav{position:absolute;left:2.6rem;top:7.4rem;display:flex;flex-direction:column;gap:1.25rem;pointer-events:auto}
 .vnav a,.menu-links a{font-size:.92rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase;opacity:.85;transition:opacity .3s}
@@ -45,7 +45,7 @@ html.locked{overflow:hidden}
 .menu-btn,.menu-close{position:absolute;right:2.6rem;top:1.65rem;width:2.4rem;height:2.4rem;border-radius:50%;background:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3rem;pointer-events:auto}
 .menu-btn i{display:block;width:.95rem;height:1.5px;background:var(--dark)}
 .menu-close{color:var(--dark);font-size:.9rem}
-.menu{position:fixed;inset:0;z-index:30;background:rgba(31,29,31,.86);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .5s cubic-bezier(.32,.02,0,1)}
+.menu{position:fixed;inset:0;z-index:30;background:rgba(23,17,38,.92);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .5s cubic-bezier(.32,.02,0,1)}
 .menu.open{opacity:1;pointer-events:auto}
 .menu-links{display:flex;flex-direction:column;align-items:center;gap:3.4rem}
 .menu-links a{font-size:1.2rem}
@@ -59,8 +59,8 @@ html.locked{overflow:hidden}
 @keyframes rope{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}50.01%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
 .blk{position:absolute;opacity:0;visibility:hidden;text-shadow:0 1px 2px rgba(0,0,0,.35),0 0 2.2rem rgba(20,19,21,.6)}
 .blk h2{font-weight:600;font-size:4.4rem;line-height:1.08;letter-spacing:-.012em;margin:0}
-.blk p{margin:0;font-size:1.15rem;line-height:1.6;max-width:31rem;color:#E6E0F2;opacity:1}
-.kicker{font-size:.8rem;font-weight:600;letter-spacing:.3em;text-transform:uppercase;margin:0 0 1rem;color:#BCA8EF}
+.blk p{margin:0;font-size:1.15rem;line-height:1.6;max-width:31rem;color:#E7E1F2;opacity:1}
+.kicker{font-size:.8rem;font-weight:600;letter-spacing:.3em;text-transform:uppercase;margin:0 0 1rem;color:#B9A0F5}
 .sub{font-size:1.5rem;margin:.6rem 0 0}
 .pills{display:flex;gap:.9rem;flex-wrap:wrap;margin-top:1.5rem}
 .pill{display:inline-block;padding:.9rem 1.5rem;background:#8F6FE0;border:1px solid #8F6FE0;color:#fff;border-radius:3rem;font-size:.8rem;font-weight:500;letter-spacing:.2em;text-transform:uppercase;transition:background .3s,color .3s;pointer-events:auto}
@@ -84,6 +84,7 @@ html.locked{overflow:hidden}
  .blk h2{font-size:2.4rem}.blk p{font-size:1.1rem;max-width:none}
 }
 @media (prefers-reduced-motion:reduce){.prompt::after,.sound-btn.on i{animation:none}}
+.scene-fallback{position:relative;z-index:40;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px;background:radial-gradient(circle at 50% 25%,#352A4D,#171126 68%);color:var(--ink)}.scene-fallback h1{font-size:clamp(2.5rem,8vw,5.5rem);line-height:1.05;margin:0 0 18px}.scene-fallback p:not(.kicker){max-width:540px;color:var(--silver);line-height:1.7;margin:0 0 22px}.scene-fallback .kicker{color:var(--lav);letter-spacing:.24em}
 </style>
 </head>
 <body>
@@ -103,7 +104,7 @@ html.locked{overflow:hidden}
 
 <div id="frame">
   <div class="logo">
-    <svg width="30" height="36" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E6E0F2"/><stop offset=".5" stop-color="#BCA8EF"/><stop offset="1" stop-color="#8060C9"/></linearGradient></defs><path d="M32 4 L54 20 L48 52 L32 60 L16 52 L10 20 Z" fill="url(#lg)"/><path d="M38 17 A15 15 0 1 0 47 40 A12 12 0 1 1 38 17 Z" fill="#F8F6FC"/></svg>
+    <svg width="30" height="36" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E7E1F2"/><stop offset=".5" stop-color="#B9A0F5"/><stop offset="1" stop-color="#8060C9"/></linearGradient></defs><path d="M32 4 L54 20 L48 52 L32 60 L16 52 L10 20 Z" fill="url(#lg)"/><path d="M38 17 A15 15 0 1 0 47 40 A12 12 0 1 1 38 17 Z" fill="#F8F6FC"/></svg>
     <div class="word">LUNARA<br><b>AI</b></div>
   </div>
   <div class="hair"></div>
@@ -122,6 +123,7 @@ html.locked{overflow:hidden}
     <a href="#s1" data-go="0">The Sky</a>
     <a href="#s2" data-go="1">The Birds</a>
     <a href="#s4" data-go="3">The Journey</a>
+    <a href="/app">Study workspace</a>
   </div>
 </div>
 
@@ -1147,7 +1149,8 @@ async function boot() {
   SECTIONS.forEach((S) => { S.cam3.aspect = innerWidth / innerHeight; });
   requestAnimationFrame(frame);
   // Lenis + GSAP ticker
-  const lenis = new Lenis({ duration: 2, easing: (t) => 1 - Math.pow(1 - t, 3), smoothWheel: true });
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const lenis = new Lenis({ duration: reduceMotion ? 0.01 : 2, easing: (t) => 1 - Math.pow(1 - t, 3), smoothWheel: true });
   lenis.on("scroll", ScrollTrigger.update);
   gsap.ticker.add((t) => lenis.raf(t * 1000));
   gsap.ticker.lagSmoothing(0);
@@ -1168,8 +1171,15 @@ function playIntro(lenis) {
   gsap.fromTo("#prompt", { y: 64, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 1.5, delay: 3, ease: "expo.out" });
 }
 boot().catch((err) => {
-  console.error(err);
-  document.getElementById("loader").querySelector(".hint").textContent = "Loading the scene failed. Refresh the page.";
+  console.error("LUNARA landing scene unavailable:", err);
+  const loader = document.getElementById("loader");
+  const canvas = document.getElementById("stage");
+  if (canvas) canvas.style.display = "none";
+  loader.style.display = "none";
+  const fallback = document.createElement("section");
+  fallback.className = "scene-fallback";
+  fallback.innerHTML = '<p class="kicker">LUNARA AI</p><h1>Turn documents<br>into knowledge.</h1><p>The cinematic scene could not load on this device. Your study workspace is ready.</p><a class="pill" href="/app">Open the study workspace</a>';
+  document.body.appendChild(fallback);
 });
 
 /* ---------- navigation ---------- */
@@ -1177,8 +1187,9 @@ const menu = document.getElementById("menu");
 document.getElementById("menuBtn").addEventListener("click", () => menu.classList.add("open"));
 document.getElementById("menuClose").addEventListener("click", () => menu.classList.remove("open"));
 document.querySelectorAll("[data-go]").forEach((a) => a.addEventListener("click", (e) => {
+  const i = +a.dataset.go, lenis = window.__lenis;
+  if (!lenis) return;
   e.preventDefault(); menu.classList.remove("open");
-  const i = +a.dataset.go, lenis = window.__lenis; if (!lenis) return;
   const target = i === 3 ? sectionEls[3].offsetTop + innerHeight : sectionEls[i].offsetTop;
   lenis.start(); lenis.scrollTo(target, { duration: 2.5 });
 }));

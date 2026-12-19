@@ -1,32 +1,44 @@
-import { useEffect, useMemo, useState } from "react";
-import { chunkPages, norm } from "../lib/text-client";
-
-const KEY = "lunara-library-v1";
-const TABS = ["Overview", "Summary", "Ask", "Quiz", "Flashcards", "Study plan", "Export"];
+import { useEffect, useState } from "react";
+import Head from "next/head";
+import { norm } from "../lib/text-client";
+import { loadWorkspace, saveWorkspace } from "../lib/storage";
+const TABS = ["Overview", "Summary", "AI Tutor", "Quiz", "Flashcards", "Study plan", "Export"];
 
 export default function StudyApp() {
   const [library, setLibrary] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [hydrated, setHydrated] = useState(false);
-  const [tab, setTab] = useState("Summary");
+  const [tab, setTab] = useState("Overview");
+  const [storageMode, setStorageMode] = useState("loading");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [planInput, setPlanInput] = useState("");
 
   useEffect(() => {
-    try { const d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d) { setLibrary(d.docs || []); setActiveId(d.activeId || null); } } catch {}
-    setHydrated(true);
+    let alive = true;
+    loadWorkspace().then((saved) => {
+      if (!alive) return;
+      setLibrary(Array.isArray(saved.docs) ? saved.docs : []);
+      setActiveId(saved.activeId || null);
+      setHydrated(true);
+    }).catch((e) => {
+      if (!alive) return;
+      setError(e.message || "Could not load your saved workspace.");
+      setHydrated(true);
+    });
+    return () => { alive = false; };
   }, []);
   useEffect(() => {
     if (!hydrated) return;
-    try { localStorage.setItem(KEY, JSON.stringify({ docs: library, activeId })); }
-    catch { setError("Browser storage is full. Export important notes and remove large documents to continue."); }
+    let alive = true;
+    saveWorkspace({ docs: library, activeId }).then((mode) => {
+      if (alive) setStorageMode(mode);
+    }).catch((e) => { if (alive) setError(e.message); });
+    return () => { alive = false; };
   }, [library, activeId, hydrated]);
 
   const doc = library.find((d) => d.id === activeId) || null;
-  const update = (patch) => setLibrary((L) => L.map((d) => (d.id === activeId ? { ...d, ...patch } : d)));
-  const fullText = doc ? doc.pages.join("\n\n") : "";
-  const chunks = useMemo(() => (doc ? chunkPages(doc.pages) : []), [doc]);
+  const update = (patch) => setLibrary((L) => L.map((d) => (d.id === activeId ? { ...d, ...patch, updated: new Date().toISOString() } : d)));
 
   async function addPDF(file) {
     setError(""); setBusy("Reading PDF…");
@@ -39,15 +51,17 @@ export default function StudyApp() {
         r.readAsDataURL(file);
       });
       const out = await post("/api/extract", { base64 });
-      addDoc(file.name.replace(/\.pdf$/i, ""), out.pages);
+      addDoc(file.name.replace(/\.pdf$/i, ""), out.pages, "pdf");
     } catch (e) { setError(e.message); } finally { setBusy(""); }
   }
   function addText(title, text) {
+    if (String(text || "").length > 900000) { setError("Pasted notes exceed the 900,000-character workspace limit. Split them into smaller sections."); return; }
     const pages = [text];
-    addDoc(title || "Pasted notes", pages);
+    addDoc(title || "Pasted notes", pages, "text");
   }
-  function addDoc(title, pages) {
-    const d = { id: String(Date.now()), title, pages, created: new Date().toISOString(), summary: null, quiz: null, qa: [], quizAttempts: [], tasks: [] };
+  function addDoc(title, pages, sourceType = "text") {
+    setError("");
+    const d = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, title, pages, sourceType, created: new Date().toISOString(), summary: null, quiz: null, qa: [], quizAttempts: [], tasks: [] };
     setLibrary((L) => [d, ...L]); setActiveId(d.id); setTab("Summary");
   }
   function removeDoc(id) {
@@ -57,12 +71,12 @@ export default function StudyApp() {
 
   async function makeSummary() {
     setError(""); setBusy("Writing summary…");
-    try { update({ summary: await post("/api/summary", { text: fullText }) }); }
+    try { update({ summary: await post("/api/summary", { pages: doc.pages }) }); }
     catch (e) { setError(e.message); } finally { setBusy(""); }
   }
   async function makeQuiz() {
     setError(""); setBusy("Building quiz…");
-    try { update({ quiz: (await post("/api/quiz", { text: fullText })).questions }); }
+    try { update({ quiz: (await post("/api/quiz", { pages: doc.pages, hasPageNumbers: doc.sourceType === "pdf" })).questions }); }
     catch (e) { setError(e.message); } finally { setBusy(""); }
   }
   function saveQuizAttempt(score, total) {
@@ -80,16 +94,22 @@ export default function StudyApp() {
   async function ask(question) {
     setError(""); setBusy("Searching your document…");
     try {
-      const out = await post("/api/ask", { question, chunks });
+      const out = await post("/api/ask", { question, pages: doc.pages, hasPageNumbers: doc.sourceType === "pdf" });
       update({ qa: [{ question, ...out, at: new Date().toISOString() }, ...(doc.qa || [])] });
     } catch (e) { setError(e.message); } finally { setBusy(""); }
   }
 
   return (
     <>
+      <Head><title>Study Workspace | LUNARA AI</title><meta name="robots" content="noindex" /></Head>
       <header className="top">
-        <a className="brand" href="/landing.html">LUNARA <span>AI</span></a>
-        <span className="muted small">Turn documents into knowledge. Learn beyond limits.</span>
+        <a className="brand" href="/landing.html" aria-label="LUNARA AI home">LUNARA <span>AI</span></a>
+        <nav className="top-nav" aria-label="Main navigation">
+          <button className={!doc ? "nav-link active" : "nav-link"} onClick={() => setActiveId(null)}>Dashboard</button>
+          <button className="nav-link" onClick={() => document.getElementById("documents")?.scrollIntoView({ behavior: "smooth" })}>My documents</button>
+          {doc && <button className="nav-link" onClick={() => setTab("AI Tutor")}>AI tutor</button>}
+        </nav>
+        <a className="btn top-action" href="#documents">Add document</a>
       </header>
 
       <div className="hero">
@@ -97,13 +117,14 @@ export default function StudyApp() {
       </div>
 
       <main className="wrap">
-        <section className="card glass">
-          <h2>Your documents</h2>
+        {!doc && <Dashboard library={library} onOpen={(id) => { setActiveId(id); setTab("Overview"); }} />}
+        <section className="card glass" id="documents">
+          <div className="section-heading"><div><p className="eyebrow">YOUR LIBRARY</p><h2>Your documents</h2></div><span className="muted small">{library.length} saved</span></div>
           <div className="row">
             <label className="btn primary">
               Upload PDF
               <input type="file" accept="application/pdf" hidden disabled={!!busy}
-                onChange={(e) => e.target.files[0] && addPDF(e.target.files[0])} />
+                onChange={(e) => { const file = e.target.files?.[0]; if (file) addPDF(file); e.target.value = ""; }} />
             </label>
             <PasteBox onAdd={addText} disabled={!!busy} />
           </div>
@@ -121,12 +142,12 @@ export default function StudyApp() {
           {!library.length && <p className="muted">No documents yet. Upload a PDF or paste your notes to start.</p>}
         </section>
 
-        {busy && <div className="status card glass">{busy}</div>}
-        {error && <div className="status error card">{error}</div>}
+        {busy && <div className="status card glass" role="status" aria-live="polite">{busy}</div>}
+        {error && <div className="status error card" role="alert">{error}</div>}
 
         {doc && (
-          <section className="card glass">
-            <h2>{doc.title}</h2>
+          <section className="card glass workspace-card">
+            <div className="section-heading"><div><p className="eyebrow">STUDY WORKSPACE</p><h2>{doc.title}</h2><p className="muted small">{doc.sourceType === "pdf" ? "PDF document" : "Pasted notes"} · {doc.pages.length} page{doc.pages.length === 1 ? "" : "s"}</p></div><button className="btn" onClick={() => setActiveId(null)}>Back to dashboard</button></div>
             <nav className="tabs">
               {TABS.map((t) => <button key={t} className={tab === t ? "tab on" : "tab"} onClick={() => setTab(t)}>{t}</button>)}
             </nav>
@@ -135,7 +156,7 @@ export default function StudyApp() {
             {tab === "Summary" && (
               <Summary doc={doc} onMake={makeSummary} busy={!!busy} />
             )}
-            {tab === "Ask" && <Ask doc={doc} onAsk={ask} busy={!!busy} />}
+            {tab === "AI Tutor" && <Ask doc={doc} onAsk={ask} busy={!!busy} />}
             {tab === "Quiz" && <Quiz doc={doc} onMake={makeQuiz} onComplete={saveQuizAttempt} busy={!!busy} />}
             {tab === "Flashcards" && <Flashcards doc={doc} onTab={setTab} />}
             {tab === "Study plan" && <StudyPlan doc={doc} value={planInput} onChange={setPlanInput} onAdd={addTask} onToggle={(id) => update({ tasks: (doc.tasks || []).map((t) => t.id === id ? { ...t, done: !t.done } : t) })} onDelete={(id) => update({ tasks: (doc.tasks || []).filter((t) => t.id !== id) })} />}
@@ -144,9 +165,28 @@ export default function StudyApp() {
         )}
       </main>
 
-      <footer className="foot muted small">LUNARA AI · Uploaded documents stay in this browser. Keys stay on the server.</footer>
+      <footer className="foot muted small">LUNARA AI · Your documents and progress are stored locally in this browser. AI keys stay on the server. {storageMode === "localstorage" ? "Compatibility storage mode is active." : ""}</footer>
     </>
   );
+}
+
+function Dashboard({ library, onOpen }) {
+  const attempts = library.flatMap((d) => d.quizAttempts || []);
+  const questions = library.reduce((n, d) => n + (d.qa || []).length, 0);
+  const average = attempts.length ? Math.round(attempts.reduce((n, a) => n + (a.score / Math.max(a.total, 1)) * 100, 0) / attempts.length) : null;
+  const recent = [...library].sort((a, b) => new Date(b.updated || b.created || 0) - new Date(a.updated || a.created || 0)).slice(0, 4);
+  return <section className="dashboard-intro">
+    <div className="welcome"><div><p className="eyebrow">YOUR LEARNING SPACE</p><h1>Welcome back to <span>LUNARA.</span></h1><p className="muted">A quieter place to understand, practise and remember what you learn.</p></div><div className="welcome-orbit" aria-hidden="true"><span>✦</span></div></div>
+    <div className="stats-grid">
+      <Stat label="Documents" value={library.length} /><Stat label="Questions asked" value={questions} /><Stat label="Quiz attempts" value={attempts.length} /><Stat label="Average score" value={average === null ? "—" : `${average}%`} />
+    </div>
+    <div className="dashboard-columns">
+      <div className="card inset"><div className="section-heading"><div><p className="eyebrow">PICK UP WHERE YOU LEFT OFF</p><h3>Recent documents</h3></div></div>
+        {recent.length ? <div className="recent-list">{recent.map((d) => <button className="recent-item" key={d.id} onClick={() => onOpen(d.id)}><span className="doc-mark">{d.sourceType === "pdf" ? "PDF" : "TXT"}</span><span className="recent-copy"><b>{d.title}</b><small className="muted">{d.pages?.length || 0} pages · {d.summary ? "Summary ready" : "Ready to study"}</small></span><span className="recent-arrow">↗</span></button>)}</div> : <div className="empty-state"><span className="empty-icon">✧</span><b>Your study space is ready.</b><p className="muted">Upload your first PDF or paste notes below. LUNARA will turn them into a workspace.</p></div>}
+      </div>
+      <div className="card inset quick-card"><p className="eyebrow">QUICK START</p><h3>Make learning active.</h3><p className="muted">Add a document to create a grounded summary, ask questions and practise with quizzes and flashcards.</p><a className="btn primary" href="#documents">Add your first document</a><div className="quick-feature"><span>01</span><div><b>Understand</b><small className="muted">Summaries and key concepts</small></div></div><div className="quick-feature"><span>02</span><div><b>Explore</b><small className="muted">Answers grounded in your source</small></div></div><div className="quick-feature"><span>03</span><div><b>Remember</b><small className="muted">Quizzes, flashcards and study plans</small></div></div></div>
+    </div>
+  </section>;
 }
 
 function Overview({ library, doc, onTab }) {
@@ -209,7 +249,7 @@ function Ask({ doc, onAsk, busy }) {
           <div key={i} className="qa card">
             <p className="muted small">{a.question}</p>
             <p><b>{a.answer}</b></p>
-            {a.quote && <blockquote>“{a.quote}” <span className="muted small">— page {a.page}</span></blockquote>}
+            {a.quote && <blockquote>“{a.quote}” {a.page ? <span className="muted small">— page {a.page}</span> : <span className="muted small">— pasted notes</span>}</blockquote>}
           </div>
         ))}
       </div>
@@ -231,12 +271,12 @@ function Quiz({ doc, onMake, onComplete, busy }) {
           <p><b>{i + 1}. {q.question}</b></p>
           {q.options.map((o, j) => {
             const done = picked[i] !== undefined;
-            const cls = !submitted ? "opt" : j === q.answer_index ? "opt right" : picked[i] === j ? "opt wrong" : "opt";
+            const cls = !submitted ? (picked[i] === j ? "opt selected" : "opt") : j === q.answer_index ? "opt right" : picked[i] === j ? "opt wrong" : "opt";
             return <button key={j} className={cls} disabled={submitted} onClick={() => setPicked({ ...picked, [i]: j })}>{o}</button>;
           })}
           {submitted && (
             <p className="muted small">{picked[i] === q.answer_index ? "Correct. " : "Not quite. "}{q.explanation}
-              <br />Source: “{q.source_quote}”</p>
+              <br />Source: “{q.source_quote}”{q.page ? ` · page ${q.page}` : ""}</p>
           )}
         </div>
       ))}

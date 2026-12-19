@@ -1,28 +1,35 @@
-# LUNARA AI — Handover Prompt
+# LUNARA AI — engineering handover
 
-Paste this into a new session to continue the work.
+## Runtime
 
----
+- Next.js 14 Pages Router, React 18 and Node.js serverless API routes.
+- One public landing page: `public/landing.html`.
+- One study application: `pages/app.js` at `/app`.
+- One reusable 3D hero: `public/hero3d.html`.
+- Server-only AI provider integration: `lib/llm.js`.
+- Browser storage: `lib/storage.js` (IndexedDB, migrating the `lunara-library-v1` localStorage format).
 
-You are continuing development of **LUNARA AI**, a Streamlit study companion that turns PDFs and pasted notes into summaries, source-verified answers and practice quizzes. Project root: `lunara/`. Entry point: `app.py`. Read `README.md` and `lunara/` first.
+## AI request pipeline
 
-**Non-negotiable rules (from the product spec):**
-1. Answers are grounded only in the uploaded document. If no verified evidence exists, show `Not found in the uploaded document.`
-2. Quotations must pass `retrieval.find_quote` against stored text before display. Page numbers come from stored chunk metadata, never from the model.
-3. Quiz questions must be verifiable against the document and have 4 distinct options.
-4. API keys are read from environment variables on the server only. Never render or log them.
-5. Document text is not written to logs.
-6. Do not add third-party branding or credits. The brand is LUNARA only.
+- PDF extraction validates base64, PDF magic bytes, byte size, page count and selectable text.
+- `lib/text.js` normalizes/chunks pages, ranks passages with BM25-style lexical retrieval and verifies quotations with case-sensitive source matching (whitespace-normalized).
+- `pages/api/summary.js` performs map/reduce notes for long documents, then validates the summary overview and exactly five takeaways.
+- `pages/api/ask.js` retrieves up to five passages and derives the displayed page number from the matching source chunk, never from the model's claimed page number.
+- `pages/api/quiz.js` samples across the document and requires exactly five valid questions, four distinct options, a valid answer index, an explanation and a verified source quote. It retries once and rejects an incomplete quiz.
+- `lib/llm.js` supports Gemini and Groq, server-side keys, JSON parsing, timeouts and limited retries.
 
-**Current state:**
-- Working: PDF/text intake and validation, PyMuPDF extraction with page numbers, scanned-PDF detection (OCR message), normalization, chunking, BM25 retrieval, Gemini/Groq client with timeouts/retries, validated summary/Q&A/quiz services, quiz grading, six Markdown exports, SQLite persistence with owner scoping and cascading delete, all nine pages, responsive CSS, logo and favicon.
-- Tests: `pytest -q` (18 tests, no API key needed). Headless UI flows were run with stubbed model responses.
-- NOT yet verified: live calls to Gemini or Groq, a real browser upload through the file widget, and a Hugging Face Space deployment.
+## Important boundaries
 
-**Known gaps / next steps (priority order):**
-1. Run a live end-to-end test with a real `GEMINI_API_KEY` or `GROQ_API_KEY`; confirm JSON mode and model names in `lunara/config.py` still exist.
-2. Add user accounts (replace `views.owner_id()`); the storage layer already filters by `owner_id`.
-3. The workspace token lives in the `?ws=` URL parameter, so anyone with the link can open that workspace. Accounts fix this.
-4. Summaries send spread-sampled passages (`LUNARA_CONTEXT_BUDGET`). Very long documents are represented by sampling, not full map-reduce.
-5. Optional: embedding retrieval behind `BM25Index.search`, OCR support, Postgres for multi-instance deployment.
-6. Mobile layout checked at 390px width only; test on real devices.
+- Browser-local data only; no sign-in or remote database.
+- PDF limit: 3 MB and 250 pages.
+- AI text payload limit: 900,000 characters.
+- Scanned PDFs require OCR outside this app.
+- Per-instance rate limiting is only a best-effort abuse guard. A managed shared limiter is needed for high-traffic public use.
+- The source quote check verifies that evidence exists in the uploaded source; it cannot mathematically prove every generated explanation is semantically correct.
+
+## Verification commands
+
+```bash
+npm test
+npm run build
+```
