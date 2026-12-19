@@ -1,25 +1,14 @@
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
-const isProtectedRoute = createRouteMatcher(["/app(.*)"]);
+// /app is public: guests can use the full workspace. Clerk only adds optional account features,
+// so nothing here redirects to sign-in. The backend enforces data access per request.
 const hasClerkKeys = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY);
-const clerkHandler = hasClerkKeys
-  ? clerkMiddleware(async (auth, req) => {
-      if (isProtectedRoute(req)) await auth.protect();
-    })
-  : null;
+const clerkHandler = hasClerkKeys ? clerkMiddleware() : null;
 
 export default function middleware(req, event) {
-  if (!clerkHandler) {
-    if (isProtectedRoute(req)) {
-      const url = req.nextUrl.clone();
-      url.pathname = "/sign-in";
-      url.searchParams.set("setup", "clerk");
-      return NextResponse.redirect(url);
-    }
-    return NextResponse.next();
-  }
-  return clerkHandler(req, event);
+  if (clerkHandler) return clerkHandler(req, event);
+  return NextResponse.next();
 }
 
 export const config = {

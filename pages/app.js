@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth, useUser, UserButton } from "@clerk/nextjs";
+import { getGuestId } from "../lib/guest";
 
 const API = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
 const NAV = [
@@ -9,13 +10,26 @@ const NAV = [
 ];
 
 export default function StudyApp({ clerkConfigured }) {
-  if (!clerkConfigured) return <div className="auth-page"><section className="auth-card"><p className="eyebrow">LUNARA AI</p><h1>Connect your learning space</h1><p>Set up Clerk keys in Vercel to enable secure accounts and cloud-synced study materials.</p><a className="btn primary" href="https://dashboard.clerk.com/" target="_blank" rel="noreferrer">Open Clerk Dashboard</a></section></div>;
-  return <AuthenticatedStudyApp />;
+  if (clerkConfigured) return <ClerkStudy />;
+  return <StudyWorkspace getToken={null} identityKey="guest" authReady accountSlot={<GuestAccountLinks />} displayName="" />;
 }
 
-function AuthenticatedStudyApp(){
-  const { getToken, isLoaded, isSignedIn } = useAuth();
+function ClerkStudy() {
+  const { getToken, isLoaded, isSignedIn, userId } = useAuth();
   const { user } = useUser();
+  return <StudyWorkspace
+    getToken={isSignedIn ? getToken : null}
+    identityKey={isSignedIn ? userId : "guest"}
+    authReady={isLoaded}
+    accountSlot={isSignedIn ? <UserButton afterSignOutUrl="/app" /> : <GuestAccountLinks />}
+    displayName={isSignedIn ? (user?.firstName || "") : ""} />;
+}
+
+function GuestAccountLinks() {
+  return <span className="account-links"><a href="/sign-in">Sign in</a><a href="/sign-up">Create account</a></span>;
+}
+
+function StudyWorkspace({getToken,identityKey,authReady,accountSlot,displayName}){
   const [page,setPage]=useState("Dashboard"),[docs,setDocs]=useState([]),[docId,setDocId]=useState(""),[doc,setDoc]=useState(null);
   const [dashboard,setDashboard]=useState(null),[progress,setProgress]=useState(null),[settings,setSettings]=useState(null);
   const [busy,setBusy]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState(""),[filter,setFilter]=useState("All");
@@ -26,8 +40,9 @@ function AuthenticatedStudyApp(){
   const [exportKind,setExportKind]=useState("summary");
 
   const api=useCallback(async(path,options={})=>{
-    const token=await getToken();
-    const headers={...(options.headers||{}),Authorization:`Bearer ${token}`};
+    const token=getToken?await getToken():null;
+    const headers={...(options.headers||{})};
+    if(token)headers.Authorization=`Bearer ${token}`;else headers["X-Guest-Id"]=getGuestId();
     if(options.body && !(options.body instanceof FormData)) headers["Content-Type"]="application/json";
     const res=await fetch(`${API}${path}`,{...options,headers});
     if(!res.ok){const data=await res.json().catch(()=>({}));throw new Error(data.detail||data.error||`Request failed (${res.status})`)}
@@ -42,7 +57,7 @@ function AuthenticatedStudyApp(){
     setBusy("Loading document…");setError("");
     try{const d=await api(`/api/documents/${id}`);setDoc(d);setDocId(id);setPage(current=>["Dashboard","My Library","Document Workspace"].includes(current)?"Document Workspace":current);setQuizResult(null);setAnswers([])}catch(e){setError(e.message)}finally{setBusy("")}
   },[api]);
-  useEffect(()=>{if(!isLoaded||!isSignedIn)return;refreshDashboard().catch(e=>setError(e.message));api("/api/settings").then(setSettings).catch(()=>{});},[isLoaded,isSignedIn,refreshDashboard,api]);
+  useEffect(()=>{if(!authReady)return;setDoc(null);setDocId("");setDocs([]);refreshDashboard().catch(e=>setError(e.message));api("/api/settings").then(setSettings).catch(()=>{});},[authReady,identityKey,refreshDashboard,api]);
   useEffect(()=>{if(timerRunning){const id=setInterval(()=>setTimerSeconds(s=>{if(s<=1){clearInterval(id);setTimerRunning(false);if(docId)api("/api/sessions",{method:"POST",body:JSON.stringify({duration_seconds:timerMinutes*60,doc_id:docId})}).then(()=>refreshDashboard()).catch(()=>{});setNotice("Focus session complete. Your study time has been saved.");return 0}return s-1}),1000);return()=>clearInterval(id)}},[timerRunning,api,docId,timerMinutes,refreshDashboard]);
 
   async function uploadFile(file){if(!file)return;setBusy("Reading and indexing your PDF…");setError("");setNotice("");try{const form=new FormData();form.append("file",file);if(title.trim())form.append("title",title.trim());const d=await api("/api/documents",{method:"POST",body:form});setTitle("");await refreshDashboard();await openDoc(d.id);setNotice("Document added to your cloud library.")}catch(e){setError(e.message)}finally{setBusy("")}}
@@ -67,15 +82,14 @@ function AuthenticatedStudyApp(){
   const reviewMap=useMemo(()=>Object.fromEntries(cardReviews.map(r=>[r.card_key,r])),[cardReviews]);
   const dueCards=useMemo(()=>cards.filter(c=>{const key=c.key;const r=reviewMap[key];return !r||new Date(r.due_at)<=new Date(new Date().toDateString())}),[cards,reviewMap]);
 
-  if(!isLoaded)return <div className="app-loading">Opening your learning space…</div>;
-  if(!isSignedIn)return <div className="auth-page"><section className="auth-card"><p className="eyebrow">LUNARA AI</p><h1>Your learning space awaits.</h1><a className="btn primary" href="/sign-in">Sign in</a></section></div>;
+  if(!authReady)return <div className="app-loading">Opening your learning space…</div>;
 
   return <div className="study-shell">
     <aside className="sidebar"><a className="brand" href="/">LUNARA<span>✦</span></a><p className="side-tag">TURN DOCUMENTS INTO KNOWLEDGE</p>
       {NAV.map(group=><div className="nav-group" key={group[0]}><div className="nav-label">{group[0]}</div>{group[1].map(([name,icon])=><button key={name} className={`nav-item ${page===name?"selected":""}`} onClick={()=>changePage(name)}><span>{icon}</span>{name}</button>)}</div>)}
       <div className="sidebar-bottom"><div className="focus-mini"><div className="focus-head"><span>FOCUS TIMER</span><b>{formatTime(timerSeconds)}</b></div><div className="focus-actions"><button onClick={()=>{if(!timerRunning&&timerSeconds===0)setTimerSeconds(timerMinutes*60);setTimerRunning(v=>!v)}}>{timerRunning?"Pause":"Start"}</button><button onClick={()=>{setTimerRunning(false);setTimerSeconds(timerMinutes*60)}}>Reset</button></div></div><a href="/" className="back-home">← Back to LUNARA</a></div>
     </aside>
-    <main className="main-panel"><header className="app-topbar"><div><div className="crumb">YOUR LEARNING SPACE / <b>{page.toUpperCase()}</b></div><h1>{pageTitle(page,doc?.document?.title)}</h1></div><div className="top-actions"><span className="online-dot">Cloud synced</span><span className="user-name">{user?.firstName||"Learner"}</span><UserButton afterSignOutUrl="/" /></div></header>
+    <main className="main-panel"><header className="app-topbar"><div><div className="crumb">YOUR LEARNING SPACE / <b>{page.toUpperCase()}</b></div><h1>{pageTitle(page,doc?.document?.title)}</h1></div><div className="top-actions"><span className="online-dot">Saved</span><span className="user-name">{displayName||"Guest"}</span>{accountSlot}</div></header>
       {error&&<div className="alert error">{error}<button onClick={()=>setError("")}>×</button></div>}{notice&&<div className="alert success">{notice}<button onClick={()=>setNotice("")}>×</button></div>}{busy&&<div className="busy-line"><span/>{busy}</div>}
       {page==="Dashboard"&&<Dashboard dashboard={dashboard} docs={docs} onPage={changePage} onOpen={openDoc} />}
       {page==="My Library"&&<Library docs={docs} filter={filter} setFilter={setFilter} onOpen={openDoc} onDelete={removeDoc} onUpload={uploadFile} title={title} setTitle={setTitle} paste={paste} setPaste={setPaste} addNotes={addNotes} busy={!!busy} />}
