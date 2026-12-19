@@ -1,43 +1,46 @@
-# LUNARA AI
+# LUNARA AI 3.0
 
 **Turn documents into knowledge. Learn beyond limits.**
 
-LUNARA AI is a single Next.js application: a cinematic public landing page connected directly to a browser-local study workspace. It turns selectable-text PDFs and pasted notes into structured summaries, document-grounded answers, five-question quizzes, flashcards and study plans.
+LUNARA is a document-first study workspace. Upload a PDF or paste notes, then turn the material into source-grounded explanations, revision material, quizzes and active-recall reviews. The application is split into a Next.js frontend on Vercel and a FastAPI backend on Render, with Clerk authentication and Neon PostgreSQL persistence. Use the pooled Neon connection string (the hostname includes `-pooler`) for the Render request path.
 
-## Product features
+## Product features carried forward from the original ZIP
 
-- Cinematic Three.js landing page with GSAP/ScrollTrigger and Lenis motion.
-- Responsive learning dashboard with document library, recent documents and activity metrics.
-- PDF text extraction with per-page source references (selectable-text PDFs; scanned PDFs require OCR).
-- Paste-notes workflow.
-- Structured summaries: overview, exactly five takeaways, concepts, definitions, important facts and revision notes.
-- Long-document map/reduce summarization instead of silently truncating at a fixed 60,000-character limit.
-- Document-grounded AI tutor using page-aware chunking, BM25-style retrieval and exact source-quote verification.
-- Five-question multiple-choice quizzes; each question must have four distinct options and a quote verified against the document. Incomplete quizzes are rejected rather than silently returned.
-- Flashcards generated from summary concepts and definitions.
-- Per-document study checklist, quiz-attempt history and Markdown export.
-- Gemini and Groq provider support, server-side keys, request timeouts and retries.
-- IndexedDB for larger browser-local workspaces, with migration from the existing `lunara-library-v1` localStorage data and a compatibility fallback.
-- API request limits, best-effort per-instance AI rate limiting and baseline security headers.
+The original ZIP contained a fuller Streamlit study application than the earlier Next.js prototype. The upgrade carries those study workflows into the single `/app` workspace:
 
-## One application / route map
+- **Dashboard:** document totals, generated summaries, questions asked, quiz averages, recent activity and continue-learning shortcuts.
+- **My Library:** upload PDFs, paste notes, filter by ready/summary/quiz status, open and permanently delete documents.
+- **Document Workspace:** page-aware extracted text, in-document search, original PDF download and explain-this-page simplification.
+- **Ask LUNARA:** document-only Q&A, saved chat history, source quotations checked against stored text and page references where available.
+- **AI Summaries:** overview, exactly five takeaways, important concepts, definitions, facts, simplified explanation and revision notes.
+- **Practice Quizzes:** five multiple-choice questions, four distinct options, verified source quotations, explanations, scoring and saved attempt history.
+- **Flashcards:** generated from concepts, definitions and key takeaways; Again/Hard/Good/Easy review ratings use an SM-2-style interval scheduler.
+- **Study Planner:** per-document tasks with due dates, priority and completion state.
+- **Learning Progress:** quiz performance, study time, recent attempts and consecutive study-day streak.
+- **Focus timer:** 25-minute Pomodoro-style timer; completed sessions are stored against the signed-in account.
+- **Export Center:** Markdown exports for summaries, key points, quiz questions, answer key, explanations and Q&A history.
+- **Settings:** provider configuration and processing limits.
 
-| Route | Purpose |
-|---|---|
-| `/` | Redirects to the cinematic landing page |
-| `/landing.html` | Public cinematic landing page |
-| `/app` | Main study dashboard and workspace |
-| `/hero3d.html` | Reusable 3D workspace hero iframe |
-| `/api/extract` | PDF extraction |
-| `/api/summary` | Grounded summary generation |
-| `/api/ask` | Document-grounded question answering |
-| `/api/quiz` | Verified five-question quiz generation |
+## Architecture
 
-The Streamlit/Python implementation and duplicate landing-page experiments have been removed from the production project. The production app is Next.js only.
+```text
+Browser
+  └─ Next.js 14 + React + Clerk (Vercel)
+       └─ Bearer session JWT from Clerk
+            └─ FastAPI (Render)
+                 ├─ Clerk JWKS / RS256 verification
+                 ├─ PyMuPDF page extraction
+                 ├─ BM25 retrieval + quote verification
+                 ├─ Gemini / Groq structured generation
+                 └─ Neon PostgreSQL (documents, pages, chunks, summaries,
+                    quizzes, attempts, chats, tasks, flashcard reviews, sessions)
+```
+
+All data reads and writes are scoped by the verified Clerk `sub` claim. The backend never accepts an owner ID from the browser. Uploaded PDF bytes and extracted page/chunk text are stored in Neon so Render's ephemeral filesystem is not the document store. AI provider keys exist only in Render environment variables.
 
 ## Local development
 
-Requirements: Node.js 20 or newer.
+### Frontend
 
 ```bash
 npm install
@@ -45,44 +48,63 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open `http://localhost:3000`. Add at least one AI key to `.env.local` to use summary, tutor and quiz generation. The landing page and local document library can be explored without an AI key.
+Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, and `NEXT_PUBLIC_API_BASE_URL` in `.env.local`.
 
-## Vercel deployment
+### Backend
 
-1. Import this repository into Vercel. Use the repository root as the project root.
-2. Framework preset: **Next.js**. Build command: `npm run build`.
-3. Add at least one server-side key:
-   - `GEMINI_API_KEY` (default model: `gemini-2.5-flash`), or
-   - `GROQ_API_KEY` (default model: `llama-3.3-70b-versatile`).
-4. Optional overrides: `GEMINI_MODEL`, `GROQ_MODEL`, `LLM_TIMEOUT_MS`.
-5. Deploy, then verify `/`, `/landing.html`, `/app`, PDF extraction and each AI route with a small test document.
+```bash
+cd backend
+python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --reload --port 8000
+```
 
-Never use `NEXT_PUBLIC_` for provider keys. Do not commit `.env.local` or real secrets.
+Set `DATABASE_URL`, `CLERK_ISSUER`, `CLERK_JWKS_URL`, `FRONTEND_ORIGINS`, and at least one AI key in the backend environment. The backend creates its tables at startup.
 
-## Data, privacy and current limits
+## Deployment
 
-- Documents, summaries, tutor history, quiz attempts and study plans are stored in the user's browser using IndexedDB. Existing `lunara-library-v1` localStorage workspaces are migrated on first load.
-- Data does not automatically sync across browsers or devices. Clearing browser site data can delete the local workspace. Export important work regularly.
-- This build has no user accounts, server-side document database or cross-device sync. Do not describe it as a cloud-synced multi-user service.
-- PDF upload is limited to 3 MB and 250 pages. Text sent to AI endpoints is limited to 900,000 characters. Larger documents should be split into sections.
-- Scanned/image-only PDFs are not OCR'd. Run OCR externally and upload a searchable PDF.
-- AI generation requires a working Gemini or Groq key and an available model. Provider output is validated, but AI-generated explanations should still be checked against the source.
-- The in-memory rate limiter is best-effort per serverless instance, not a global quota system. Add a managed shared rate-limit store before exposing a high-traffic public service.
-- The browser-local model is suitable for a single-user prototype. Add authentication and managed private storage before introducing accounts, team workspaces or remote document access.
+See [DEPLOY.md](DEPLOY.md). Vercel serves the Next.js frontend from the repository root. Render deploys `backend/` using the included `render.yaml`. Neon supplies the PostgreSQL connection string.
 
-## Tests
+## Environment variables
+
+| Variable | Where | Purpose |
+|---|---|---|
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Vercel | Clerk browser SDK |
+| `CLERK_SECRET_KEY` | Vercel | Clerk server-side middleware |
+| `NEXT_PUBLIC_API_BASE_URL` | Vercel | Render API URL |
+| `DATABASE_URL` | Render | Neon PostgreSQL connection string (`sslmode=require`) |
+| `CLERK_ISSUER` | Render | Clerk session JWT issuer URL |
+| `CLERK_JWKS_URL` | Render | Clerk public signing keys URL |
+| `FRONTEND_ORIGINS` | Render | Comma-separated Vercel + localhost origins |
+| `GEMINI_API_KEY` / `GROQ_API_KEY` | Render | At least one AI provider |
+
+Use the placeholders in `.env.example`; never commit real credentials. The Clerk publishable key is designed to be public. The Clerk secret key, database URL and AI keys must remain server-side.
+
+## Important boundaries
+
+- **Scanned PDFs:** the original extraction pipeline detects image-only/scanned PDFs and reports that OCR is needed. OCR is not included in this release.
+- **PDF limits:** default 20 MB and 600 pages; configurable on Render. Very large documents may need a dedicated object store and background processing queue.
+- **AI grounding:** Q&A answers are only accepted when at least one quoted passage is found in the retrieved source text. If no verified evidence exists, LUNARA returns `Not found in the uploaded document.` Quiz questions are also rejected unless their source quote is present in the document.
+- **Long summaries:** the original map/reduce notes pipeline is retained for long documents within the configured context budget.
+- **AI keys:** at least one Gemini or Groq key is required for generated study material.
+- **Free hosting:** Render free web services may spin down when idle; Neon and Render free-tier limits/retention are controlled by those providers and can change.
+
+## Study-app patterns referenced
+
+The feature design uses common, independently implemented patterns seen in open-source study products: document-grounded study sessions and planner workflows (StudyOS), plus SM-2-style spaced-repetition reviews and multi-mode recall (Memori). No external repository code is vendored into LUNARA.
+
+- https://github.com/kavindamihiran/AI-Study-Assistant
+- https://github.com/DoradoDevs/ai-study-flashcards-app
+
+## Test commands
 
 ```bash
 npm test
-npm run build
+cd backend
+pip install -r requirements-dev.txt
+pytest -q
 ```
 
-Unit tests cover page-aware chunking, retrieval ranking, exact quote checks, source mapping, quiz validation, summary validation and long-document sampling.
-
-## Brand
-
-- Midnight violet: `#171126`
-- Panel: `#211A32`
-- Secondary surface: `#2B2340`
-- Lavender: `#B9A0F5`
-- Moonlight silver: `#E7E1F2`
+The frontend tests cover source retrieval/validation, product branding, authentication wiring and the workspace feature surface. Backend source tests cover PDF parsing, page references, retrieval, quote verification and long-document summary logic. Live Clerk, Neon, Render and Gemini/Groq credentials are required for full deployment smoke tests.

@@ -1,35 +1,47 @@
-# LUNARA AI — engineering handover
+# LUNARA AI 3.0 — implementation handover
 
-## Runtime
+## Product scope
 
-- Next.js 14 Pages Router, React 18 and Node.js serverless API routes.
-- One public landing page: `public/landing.html`.
-- One study application: `pages/app.js` at `/app`.
-- One reusable 3D hero: `public/hero3d.html`.
-- Server-only AI provider integration: `lib/llm.js`.
-- Browser storage: `lib/storage.js` (IndexedDB, migrating the `lunara-library-v1` localStorage format).
+One LUNARA brand and one Next.js study workspace, with Clerk identity, Neon persistence and a FastAPI backend on Render. The previous Streamlit-only pages were ported into `/app`; there is no second Streamlit deployment target.
 
-## AI request pipeline
+## Frontend
 
-- PDF extraction validates base64, PDF magic bytes, byte size, page count and selectable text.
-- `lib/text.js` normalizes/chunks pages, ranks passages with BM25-style lexical retrieval and verifies quotations with case-sensitive source matching (whitespace-normalized).
-- `pages/api/summary.js` performs map/reduce notes for long documents, then validates the summary overview and exactly five takeaways.
-- `pages/api/ask.js` retrieves up to five passages and derives the displayed page number from the matching source chunk, never from the model's claimed page number.
-- `pages/api/quiz.js` samples across the document and requires exactly five valid questions, four distinct options, a valid answer index, an explanation and a verified source quote. It retries once and rejects an incomplete quiz.
-- `lib/llm.js` supports Gemini and Groq, server-side keys, JSON parsing, timeouts and limited retries.
+- Next.js 14 Pages Router, React 18, Clerk SDK.
+- `pages/index.js` routes to the cinematic `public/landing.html`.
+- `/sign-in` and `/sign-up` use Clerk prebuilt components.
+- `/app` is protected by `middleware.js` and has dashboard, library, workspace, Q&A, summaries, quizzes, flashcards, planner, progress, exports and settings.
+- API calls send the Clerk session JWT as `Authorization: Bearer ...` to `NEXT_PUBLIC_API_BASE_URL`.
+- No document content is stored in localStorage/IndexedDB in the upgraded app.
 
-## Important boundaries
+## Backend
 
-- Browser-local data only; no sign-in or remote database.
-- PDF limit: 3 MB and 250 pages.
-- AI text payload limit: 900,000 characters.
-- Scanned PDFs require OCR outside this app.
-- Per-instance rate limiting is only a best-effort abuse guard. A managed shared limiter is needed for high-traffic public use.
-- The source quote check verifies that evidence exists in the uploaded source; it cannot mathematically prove every generated explanation is semantically correct.
+- `backend/main.py`: FastAPI routes and Clerk JWT verification.
+- `backend/lunara/`: original page-aware PDF extraction, normalization, chunking, BM25 retrieval, quote validation, Gemini/Groq client, summary/quiz validation and Markdown exports.
+- Neon PostgreSQL schema is created at service startup.
+- User-owned rows are filtered by the verified Clerk `sub` claim.
+- Uploaded PDF bytes are stored in PostgreSQL BYTEA; extracted page/chunk text is stored in child tables.
+- `render.yaml` deploys the service from `backend/`.
 
-## Verification commands
+## Required environment variables
 
-```bash
-npm test
-npm run build
-```
+Vercel: `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_API_BASE_URL`.
+
+Render: `DATABASE_URL`, `CLERK_ISSUER`, `CLERK_JWKS_URL`, `FRONTEND_ORIGINS`, and at least one of `GEMINI_API_KEY` / `GROQ_API_KEY`.
+
+## Honest verification state
+
+- Python source compiles with `py_compile`.
+- Frontend tests and the original backend unit tests are included.
+- The Render API was not connected to a live Neon database or Clerk instance in this build environment.
+- No live Gemini/Groq generation was run because no provider credentials are supplied here.
+- No Vercel production build/deployment was run because dependency installation and live external credentials are not available in this environment.
+- OCR for scanned PDFs is not implemented.
+
+## Next smoke tests
+
+1. Add environment variables in Render and Vercel.
+2. Verify `/health` reports database and Clerk ready.
+3. Create account, upload a selectable PDF, refresh, and confirm persistence.
+4. Verify cross-user isolation by signing in with a second test account.
+5. Generate summary/Q&A/quiz; check quote/page grounding.
+6. Verify flashcard review scheduling, task persistence, Pomodoro session, progress and exports.

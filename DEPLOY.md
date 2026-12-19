@@ -1,40 +1,70 @@
-# LUNARA AI — Vercel deployment
+# LUNARA AI 3.0 — deployment checklist
 
-LUNARA is one Next.js 14 application. Do not configure a Streamlit service or a Python runtime.
+The repository root is the **Vercel Next.js frontend**. The `backend/` folder is the **Render FastAPI service**. Neon is the persistent PostgreSQL database and Clerk handles user sign-in and sessions.
 
-## Vercel settings
+## 1. Create Neon database
 
-- Root directory: repository root
-- Framework preset: Next.js
-- Install command: `npm install`
-- Build command: `npm run build`
-- Output directory: leave default
+1. Create a PostgreSQL project in Neon.
+2. Copy the **pooled** connection string from the Neon dashboard (hostname includes `-pooler`) for the Render request path.
+3. Keep `sslmode=require` (and Neons `channel_binding=require` parameter if supplied) in the connection string.
+4. Add it to Render as `DATABASE_URL`. The API creates its tables during startup.
 
-## Required environment variable
+## 2. Configure Clerk
 
-Set at least one:
+1. Create a Clerk application and enable the sign-in methods you want (email/password, Google, etc.).
+2. Copy the **Publishable key** and **Secret key**.
+3. In Clerk's instance/JWT settings, identify the session token issuer URL. It normally looks like `https://<instance>.clerk.accounts.dev` for a development instance or your Clerk production domain.
+4. Set the JWKS URL to `<issuer>/.well-known/jwks.json`.
 
-- `GEMINI_API_KEY`
-- `GROQ_API_KEY`
+## 3. Deploy the API to Render
 
-Optional:
+1. In Render, choose **New → Blueprint** and connect this repository, or create a Python Web Service manually.
+2. For manual service settings use:
+   - Root Directory: `backend`
+   - Build Command: `pip install -r requirements.txt`
+   - Start Command: `uvicorn main:app --host 0.0.0.0 --port $PORT`
+   - Health Check Path: `/health`
+3. Add environment variables:
+   - `DATABASE_URL` — Neon connection string
+   - `CLERK_ISSUER` — exact issuer from Clerk session tokens
+   - `CLERK_JWKS_URL` — issuer plus `/.well-known/jwks.json`
+   - `FRONTEND_ORIGINS` — `https://YOUR-VERCEL-DOMAIN, http://localhost:3000` (comma-separated, no spaces required)
+   - `GEMINI_API_KEY` or `GROQ_API_KEY` (or both)
+   - Optional model and upload settings from `.env.example`
+4. Deploy and open `https://YOUR-RENDER-SERVICE.onrender.com/health`. It must report `status: healthy`, `database: true`, `clerk: true`.
 
-- `GEMINI_MODEL` (default `gemini-2.5-flash`)
-- `GROQ_MODEL` (default `llama-3.3-70b-versatile`)
-- `LLM_TIMEOUT_MS` (default `12000`)
+The included `render.yaml` can create the service. It intentionally marks credentials as `sync: false` so secrets are entered in the Render dashboard, not committed to Git.
 
-Set variables for Production and Preview as appropriate, then redeploy. Keep keys server-side; never use `NEXT_PUBLIC_`.
+## 4. Deploy the frontend to Vercel
 
-## Smoke test after deployment
+1. Import the same GitHub repository into Vercel.
+2. Root Directory: repository root (the folder containing `package.json`).
+3. Framework: Next.js.
+4. Add environment variables:
+   - `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
+   - `CLERK_SECRET_KEY`
+   - `NEXT_PUBLIC_API_BASE_URL=https://YOUR-RENDER-SERVICE.onrender.com`
+5. Deploy.
 
-1. Open `/` and confirm it reaches the cinematic landing page.
-2. Use **Open the app** and confirm it opens `/app`.
-3. Paste a paragraph of at least a few sentences and confirm it appears in the library.
-4. Generate a summary, ask a question answered by the pasted notes, and generate a quiz.
-5. Refresh `/app` and confirm the document and study data remain in the same browser.
-6. Upload a small selectable-text PDF and confirm tutor citations show PDF page numbers.
-7. Test on a mobile viewport and with reduced-motion enabled.
+In Render, set `FRONTEND_ORIGINS` to the exact production Vercel URL. If you use a Vercel preview domain, add it to the comma-separated list too, then redeploy the API.
 
-## Known product boundaries
+## 5. Smoke test after deployment
 
-Browser data is local to one browser profile and device. There is no authentication, server-side user database or cross-device sync. PDF upload is capped at 3 MB / 250 pages. Scanned PDFs need OCR. The AI rate limiter is best-effort per serverless instance.
+- `/` — LUNARA landing page, no petal/bird/architecture-studio theme.
+- `/sign-up` — Clerk sign-up.
+- `/sign-in` — Clerk sign-in.
+- `/app` — protected study workspace.
+- Upload a selectable-text PDF and confirm it appears in My Library after refresh.
+- Generate a summary, ask a question and confirm a source quotation/page appears.
+- Generate and submit a quiz; confirm the score is saved.
+- Review flashcards and confirm due dates change after rating.
+- Add a study task, complete a focus session, and check Learning Progress.
+- Delete a document and confirm its dependent content is removed.
+
+## 6. Security and operations
+
+- Do not put `CLERK_SECRET_KEY`, `DATABASE_URL`, `GEMINI_API_KEY` or `GROQ_API_KEY` in `NEXT_PUBLIC_*` variables.
+- The API validates Clerk session JWT signatures using Clerk JWKS and uses the verified `sub` as the owner ID.
+- Never accept a user ID supplied in a request body as authorization.
+- Neon stores PDF bytes and extracted text; Render's local filesystem is not used as persistent document storage.
+- Scanned PDFs still require OCR; this version reports the limitation rather than pretending it extracted text.

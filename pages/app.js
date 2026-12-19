@@ -1,345 +1,118 @@
-import { useEffect, useState } from "react";
-import Head from "next/head";
-import { norm } from "../lib/text-client";
-import { loadWorkspace, saveWorkspace } from "../lib/storage";
-const TABS = ["Overview", "Summary", "AI Tutor", "Quiz", "Flashcards", "Study plan", "Export"];
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useAuth, useUser, UserButton } from "@clerk/nextjs";
 
-export default function StudyApp() {
-  const [library, setLibrary] = useState([]);
-  const [activeId, setActiveId] = useState(null);
-  const [hydrated, setHydrated] = useState(false);
-  const [tab, setTab] = useState("Overview");
-  const [storageMode, setStorageMode] = useState("loading");
-  const [busy, setBusy] = useState("");
-  const [error, setError] = useState("");
-  const [planInput, setPlanInput] = useState("");
+const API = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
+const NAV = [
+  ["Learning", [["Dashboard","⌂"],["My Library","▤"],["Document Workspace","◫"]]],
+  ["Study tools", [["Ask LUNARA","✧"],["AI Summaries","≋"],["Practice Quizzes","✓"],["Flashcards","▣"],["Study Planner","◷"]]],
+  ["Insights", [["Learning Progress","↗"],["Export Center","⇩"],["Settings","⚙"]]],
+];
 
-  useEffect(() => {
-    let alive = true;
-    loadWorkspace().then((saved) => {
-      if (!alive) return;
-      setLibrary(Array.isArray(saved.docs) ? saved.docs : []);
-      setActiveId(saved.activeId || null);
-      setHydrated(true);
-    }).catch((e) => {
-      if (!alive) return;
-      setError(e.message || "Could not load your saved workspace.");
-      setHydrated(true);
-    });
-    return () => { alive = false; };
-  }, []);
-  useEffect(() => {
-    if (!hydrated) return;
-    let alive = true;
-    saveWorkspace({ docs: library, activeId }).then((mode) => {
-      if (alive) setStorageMode(mode);
-    }).catch((e) => { if (alive) setError(e.message); });
-    return () => { alive = false; };
-  }, [library, activeId, hydrated]);
-
-  const doc = library.find((d) => d.id === activeId) || null;
-  const update = (patch) => setLibrary((L) => L.map((d) => (d.id === activeId ? { ...d, ...patch, updated: new Date().toISOString() } : d)));
-
-  async function addPDF(file) {
-    setError(""); setBusy("Reading PDF…");
-    try {
-      if (file.size > 3 * 1024 * 1024) throw new Error("This version supports PDFs up to 3 MB. Larger-file direct uploads are not configured yet.");
-      const base64 = await new Promise((res, rej) => {
-        const r = new FileReader();
-        r.onload = () => res(String(r.result).split(",")[1]);
-        r.onerror = () => rej(new Error("Could not read the file."));
-        r.readAsDataURL(file);
-      });
-      const out = await post("/api/extract", { base64 });
-      addDoc(file.name.replace(/\.pdf$/i, ""), out.pages, "pdf");
-    } catch (e) { setError(e.message); } finally { setBusy(""); }
-  }
-  function addText(title, text) {
-    if (String(text || "").length > 900000) { setError("Pasted notes exceed the 900,000-character workspace limit. Split them into smaller sections."); return; }
-    const pages = [text];
-    addDoc(title || "Pasted notes", pages, "text");
-  }
-  function addDoc(title, pages, sourceType = "text") {
-    setError("");
-    const d = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, title, pages, sourceType, created: new Date().toISOString(), summary: null, quiz: null, qa: [], quizAttempts: [], tasks: [] };
-    setLibrary((L) => [d, ...L]); setActiveId(d.id); setTab("Summary");
-  }
-  function removeDoc(id) {
-    setLibrary((L) => L.filter((d) => d.id !== id));
-    if (activeId === id) setActiveId(null);
-  }
-
-  async function makeSummary() {
-    setError(""); setBusy("Writing summary…");
-    try { update({ summary: await post("/api/summary", { pages: doc.pages }) }); }
-    catch (e) { setError(e.message); } finally { setBusy(""); }
-  }
-  async function makeQuiz() {
-    setError(""); setBusy("Building quiz…");
-    try { update({ quiz: (await post("/api/quiz", { pages: doc.pages, hasPageNumbers: doc.sourceType === "pdf" })).questions }); }
-    catch (e) { setError(e.message); } finally { setBusy(""); }
-  }
-  function saveQuizAttempt(score, total) {
-    const attempt = { score, total, at: new Date().toISOString() };
-    update({ quizAttempts: [attempt, ...(doc.quizAttempts || [])] });
-  }
-
-  function addTask() {
-    const title = planInput.trim();
-    if (!title) return;
-    update({ tasks: [{ id: String(Date.now()), title, done: false, created: new Date().toISOString() }, ...(doc.tasks || [])] });
-    setPlanInput("");
-  }
-
-  async function ask(question) {
-    setError(""); setBusy("Searching your document…");
-    try {
-      const out = await post("/api/ask", { question, pages: doc.pages, hasPageNumbers: doc.sourceType === "pdf" });
-      update({ qa: [{ question, ...out, at: new Date().toISOString() }, ...(doc.qa || [])] });
-    } catch (e) { setError(e.message); } finally { setBusy(""); }
-  }
-
-  return (
-    <>
-      <Head><title>Study Workspace | LUNARA AI</title><meta name="robots" content="noindex" /></Head>
-      <header className="top">
-        <a className="brand" href="/" aria-label="LUNARA AI home">LUNARA <span>AI</span></a>
-        <nav className="top-nav" aria-label="Main navigation">
-          <button className={!doc ? "nav-link active" : "nav-link"} onClick={() => setActiveId(null)}>Dashboard</button>
-          <button className="nav-link" onClick={() => document.getElementById("documents")?.scrollIntoView({ behavior: "smooth" })}>My documents</button>
-          <a className="nav-link" href="/">Landing page</a>
-          {doc && <button className="nav-link" onClick={() => setTab("AI Tutor")}>AI tutor</button>}
-        </nav>
-        <a className="btn top-action" href="#documents">Add document</a>
-      </header>
-
-      <div className="hero">
-        <iframe className="hero3d" title="LUNARA 3D" src={`/hero3d.html?title=${encodeURIComponent(doc ? doc.title : "LUNARA AI")}&sub=${encodeURIComponent(doc ? "Your study space" : "Upload a document to begin")}`} />
-      </div>
-
-      <main className="wrap">
-        {!doc && <Dashboard library={library} onOpen={(id) => { setActiveId(id); setTab("Overview"); }} />}
-        <section className="card glass" id="documents">
-          <div className="section-heading"><div><p className="eyebrow">YOUR LIBRARY</p><h2>Your documents</h2></div><span className="muted small">{library.length} saved</span></div>
-          <div className="row">
-            <label className="btn primary">
-              Upload PDF
-              <input type="file" accept="application/pdf" hidden disabled={!!busy}
-                onChange={(e) => { const file = e.target.files?.[0]; if (file) addPDF(file); e.target.value = ""; }} />
-            </label>
-            <PasteBox onAdd={addText} disabled={!!busy} />
-          </div>
-          {library.length > 0 && (
-            <ul className="library">
-              {library.map((d) => (
-                <li key={d.id} className={d.id === activeId ? "active" : ""}>
-                  <button className="link" onClick={() => setActiveId(d.id)}>{d.title}</button>
-                  <span className="muted small">{d.pages.length} page{d.pages.length > 1 ? "s" : ""}</span>
-                  <button className="link danger" onClick={() => removeDoc(d.id)}>Remove</button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {!library.length && <p className="muted">No documents yet. Upload a PDF or paste your notes to start.</p>}
-        </section>
-
-        {busy && <div className="status card glass" role="status" aria-live="polite">{busy}</div>}
-        {error && <div className="status error card" role="alert">{error}</div>}
-
-        {doc && (
-          <section className="card glass workspace-card">
-            <div className="section-heading"><div><p className="eyebrow">STUDY WORKSPACE</p><h2>{doc.title}</h2><p className="muted small">{doc.sourceType === "pdf" ? "PDF document" : "Pasted notes"} · {doc.pages.length} page{doc.pages.length === 1 ? "" : "s"}</p></div><button className="btn" onClick={() => setActiveId(null)}>Back to dashboard</button></div>
-            <nav className="tabs">
-              {TABS.map((t) => <button key={t} className={tab === t ? "tab on" : "tab"} onClick={() => setTab(t)}>{t}</button>)}
-            </nav>
-
-            {tab === "Overview" && <Overview library={library} doc={doc} onTab={setTab} />}
-            {tab === "Summary" && (
-              <Summary doc={doc} onMake={makeSummary} busy={!!busy} />
-            )}
-            {tab === "AI Tutor" && <Ask doc={doc} onAsk={ask} busy={!!busy} />}
-            {tab === "Quiz" && <Quiz doc={doc} onMake={makeQuiz} onComplete={saveQuizAttempt} busy={!!busy} />}
-            {tab === "Flashcards" && <Flashcards doc={doc} onTab={setTab} />}
-            {tab === "Study plan" && <StudyPlan doc={doc} value={planInput} onChange={setPlanInput} onAdd={addTask} onToggle={(id) => update({ tasks: (doc.tasks || []).map((t) => t.id === id ? { ...t, done: !t.done } : t) })} onDelete={(id) => update({ tasks: (doc.tasks || []).filter((t) => t.id !== id) })} />}
-            {tab === "Export" && <Export doc={doc} />}
-          </section>
-        )}
-      </main>
-
-      <footer className="foot muted small">LUNARA AI · Your documents and progress are stored locally in this browser. AI keys stay on the server. {storageMode === "localstorage" ? "Compatibility storage mode is active." : ""}</footer>
-    </>
-  );
+export default function StudyApp({ clerkConfigured }) {
+  if (!clerkConfigured) return <div className="auth-page"><section className="auth-card"><p className="eyebrow">LUNARA AI</p><h1>Connect your learning space</h1><p>Set up Clerk keys in Vercel to enable secure accounts and cloud-synced study materials.</p><a className="btn primary" href="https://dashboard.clerk.com/" target="_blank" rel="noreferrer">Open Clerk Dashboard</a></section></div>;
+  return <AuthenticatedStudyApp />;
 }
 
-function Dashboard({ library, onOpen }) {
-  const attempts = library.flatMap((d) => d.quizAttempts || []);
-  const questions = library.reduce((n, d) => n + (d.qa || []).length, 0);
-  const average = attempts.length ? Math.round(attempts.reduce((n, a) => n + (a.score / Math.max(a.total, 1)) * 100, 0) / attempts.length) : null;
-  const recent = [...library].sort((a, b) => new Date(b.updated || b.created || 0) - new Date(a.updated || a.created || 0)).slice(0, 4);
-  return <section className="dashboard-intro">
-    <div className="welcome"><div><p className="eyebrow">YOUR LEARNING SPACE</p><h1>Welcome back to <span>LUNARA.</span></h1><p className="muted">A quieter place to understand, practise and remember what you learn.</p></div><div className="welcome-orbit" aria-hidden="true"><span>✦</span></div></div>
-    <div className="stats-grid">
-      <Stat label="Documents" value={library.length} /><Stat label="Questions asked" value={questions} /><Stat label="Quiz attempts" value={attempts.length} /><Stat label="Average score" value={average === null ? "—" : `${average}%`} />
-    </div>
-    <div className="dashboard-columns">
-      <div className="card inset"><div className="section-heading"><div><p className="eyebrow">PICK UP WHERE YOU LEFT OFF</p><h3>Recent documents</h3></div></div>
-        {recent.length ? <div className="recent-list">{recent.map((d) => <button className="recent-item" key={d.id} onClick={() => onOpen(d.id)}><span className="doc-mark">{d.sourceType === "pdf" ? "PDF" : "TXT"}</span><span className="recent-copy"><b>{d.title}</b><small className="muted">{d.pages?.length || 0} pages · {d.summary ? "Summary ready" : "Ready to study"}</small></span><span className="recent-arrow">↗</span></button>)}</div> : <div className="empty-state"><span className="empty-icon">✧</span><b>Your study space is ready.</b><p className="muted">Upload your first PDF or paste notes below. LUNARA will turn them into a workspace.</p></div>}
-      </div>
-      <div className="card inset quick-card"><p className="eyebrow">QUICK START</p><h3>Make learning active.</h3><p className="muted">Add a document to create a grounded summary, ask questions and practise with quizzes and flashcards.</p><a className="btn primary" href="#documents">Add your first document</a><div className="quick-feature"><span>01</span><div><b>Understand</b><small className="muted">Summaries and key concepts</small></div></div><div className="quick-feature"><span>02</span><div><b>Explore</b><small className="muted">Answers grounded in your source</small></div></div><div className="quick-feature"><span>03</span><div><b>Remember</b><small className="muted">Quizzes, flashcards and study plans</small></div></div></div>
-    </div>
-  </section>;
-}
+function AuthenticatedStudyApp(){
+  const { getToken, isLoaded, isSignedIn } = useAuth();
+  const { user } = useUser();
+  const [page,setPage]=useState("Dashboard"),[docs,setDocs]=useState([]),[docId,setDocId]=useState(""),[doc,setDoc]=useState(null);
+  const [dashboard,setDashboard]=useState(null),[progress,setProgress]=useState(null),[settings,setSettings]=useState(null);
+  const [busy,setBusy]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState(""),[filter,setFilter]=useState("All");
+  const [paste,setPaste]=useState(""),[title,setTitle]=useState(""),[question,setQuestion]=useState(""),[answers,setAnswers]=useState([]),[quizResult,setQuizResult]=useState(null);
+  const [taskTitle,setTaskTitle]=useState(""),[taskDue,setTaskDue]=useState(""),[taskPriority,setTaskPriority]=useState("medium");
+  const [cards,setCards]=useState([]),[cardReviews,setCardReviews]=useState([]),[cardIndex,setCardIndex]=useState(0),[flipped,setFlipped]=useState(false);
+  const [timerSeconds,setTimerSeconds]=useState(25*60),[timerRunning,setTimerRunning]=useState(false),[timerMinutes,setTimerMinutes]=useState(25);
+  const [exportKind,setExportKind]=useState("summary");
 
-function Overview({ library, doc, onTab }) {
-  const attempts = library.flatMap((d) => d.quizAttempts || []);
-  const answered = library.reduce((n, d) => n + (d.qa || []).length, 0);
-  const average = attempts.length ? Math.round(attempts.reduce((n, a) => n + (a.score / Math.max(a.total, 1)) * 100, 0) / attempts.length) : null;
-  const tasks = doc.tasks || [];
-  const complete = tasks.filter((t) => t.done).length;
-  return <div className="stack">
-    <p className="muted">Your personal learning snapshot. Progress is saved in this browser on this device.</p>
-    <div className="stats-grid">
-      <Stat label="Documents" value={library.length} />
-      <Stat label="Questions asked" value={answered} />
-      <Stat label="Quiz attempts" value={attempts.length} />
-      <Stat label="Average quiz score" value={average === null ? "—" : `${average}%`} />
-    </div>
-    <div className="card inset">
-      <h3>Continue learning</h3>
-      <p><b>{doc.title}</b></p>
-      <p className="muted small">{doc.pages.length} page{doc.pages.length === 1 ? "" : "s"} · {tasks.length ? `${complete}/${tasks.length} study tasks completed` : "No study tasks yet"}</p>
-      <div className="row">
-        <button className="btn primary" onClick={() => onTab(doc.summary ? "Flashcards" : "Summary")}>{doc.summary ? "Review flashcards" : "Create a summary"}</button>
-        <button className="btn" onClick={() => onTab("Study plan")}>Open study plan</button>
-      </div>
-    </div>
-    {attempts.length > 0 && <div><h3>Recent quiz activity</h3>{attempts.slice(0, 4).map((a, i) => <p className="muted small" key={i}>{new Date(a.at).toLocaleString()} · {a.score}/{a.total} correct</p>)}</div>}
+  const api=useCallback(async(path,options={})=>{
+    const token=await getToken();
+    const headers={...(options.headers||{}),Authorization:`Bearer ${token}`};
+    if(options.body && !(options.body instanceof FormData)) headers["Content-Type"]="application/json";
+    const res=await fetch(`${API}${path}`,{...options,headers});
+    if(!res.ok){const data=await res.json().catch(()=>({}));throw new Error(data.detail||data.error||`Request failed (${res.status})`)}
+    const type=res.headers.get("content-type")||"";
+    return type.includes("application/json")?res.json():res;
+  },[getToken]);
+
+  const refreshDashboard=useCallback(async()=>{
+    const data=await api("/api/dashboard");setDashboard(data);setDocs(data.documents||[]);
+  },[api]);
+  const openDoc=useCallback(async(id)=>{
+    setBusy("Loading document…");setError("");
+    try{const d=await api(`/api/documents/${id}`);setDoc(d);setDocId(id);setPage(current=>["Dashboard","My Library","Document Workspace"].includes(current)?"Document Workspace":current);setQuizResult(null);setAnswers([])}catch(e){setError(e.message)}finally{setBusy("")}
+  },[api]);
+  useEffect(()=>{if(!isLoaded||!isSignedIn)return;refreshDashboard().catch(e=>setError(e.message));api("/api/settings").then(setSettings).catch(()=>{});},[isLoaded,isSignedIn,refreshDashboard,api]);
+  useEffect(()=>{if(timerRunning){const id=setInterval(()=>setTimerSeconds(s=>{if(s<=1){clearInterval(id);setTimerRunning(false);if(docId)api("/api/sessions",{method:"POST",body:JSON.stringify({duration_seconds:timerMinutes*60,doc_id:docId})}).then(()=>refreshDashboard()).catch(()=>{});setNotice("Focus session complete. Your study time has been saved.");return 0}return s-1}),1000);return()=>clearInterval(id)}},[timerRunning,api,docId,timerMinutes,refreshDashboard]);
+
+  async function uploadFile(file){if(!file)return;setBusy("Reading and indexing your PDF…");setError("");setNotice("");try{const form=new FormData();form.append("file",file);if(title.trim())form.append("title",title.trim());const d=await api("/api/documents",{method:"POST",body:form});setTitle("");await refreshDashboard();await openDoc(d.id);setNotice("Document added to your cloud library.")}catch(e){setError(e.message)}finally{setBusy("")}}
+  async function addNotes(){if(paste.trim().length<40){setError("Paste at least 40 characters of notes.");return}setBusy("Saving your notes…");try{const form=new FormData();form.append("text",paste);form.append("title",title||"Pasted notes");const d=await api("/api/documents",{method:"POST",body:form});setPaste("");setTitle("");await refreshDashboard();await openDoc(d.id)}catch(e){setError(e.message)}finally{setBusy("")}}
+  async function removeDoc(id){if(!confirm("Delete this document and all its summaries, chats, quizzes and study history?"))return;try{await api(`/api/documents/${id}`,{method:"DELETE"});if(docId===id){setDoc(null);setDocId("")}await refreshDashboard();setNotice("Document deleted.")}catch(e){setError(e.message)}}
+  async function removeAllDocs(){if(!docs.length||!confirm("Permanently delete every document and its generated study material?"))return;setBusy("Deleting your library…");try{for(const d of docs)await api(`/api/documents/${d.id}`,{method:"DELETE"});setDoc(null);setDocId("");await refreshDashboard();setNotice("Your document library has been cleared.")}catch(e){setError(e.message)}finally{setBusy("")}}
+  async function clearChat(){if(!docId)return;try{await api(`/api/documents/${docId}/chat`,{method:"DELETE"});const d=await api(`/api/documents/${docId}`);setDoc(d);setNotice("Chat history cleared.")}catch(e){setError(e.message)}}
+  async function makeSummary(){if(!doc)return;setBusy("Creating a source-grounded summary…");setError("");try{await api(`/api/documents/${docId}/summary`,{method:"POST"});const d=await api(`/api/documents/${docId}`);setDoc(d);setNotice("Your structured summary is ready.")}catch(e){setError(e.message)}finally{setBusy("")}}
+  async function ask(){if(!question.trim()||!doc)return;setBusy("Searching your document for evidence…");setError("");try{await api(`/api/documents/${docId}/ask`,{method:"POST",body:JSON.stringify({question})});const d=await api(`/api/documents/${docId}`);setDoc(d);setQuestion("")}catch(e){setError(e.message)}finally{setBusy("")}}
+  async function makeQuiz(){if(!doc)return;setBusy("Building a verified five-question quiz…");setError("");try{const q=await api(`/api/documents/${docId}/quiz`,{method:"POST"});const d=await api(`/api/documents/${docId}`);setDoc(d);setAnswers(Array(q.questions.length).fill(null));setQuizResult(null);setNotice("New practice quiz generated.")}catch(e){setError(e.message)}finally{setBusy("")}}
+  async function submitQuiz(){if(!doc?.quiz)return;setBusy("Grading your answers…");try{const r=await api(`/api/quizzes/${doc.quiz.id}/attempts`,{method:"POST",body:JSON.stringify({answers})});setQuizResult(r);const d=await api(`/api/documents/${docId}`);setDoc(d);await refreshDashboard()}catch(e){setError(e.message)}finally{setBusy("")}}
+  async function addTask(){if(!taskTitle.trim()||!doc)return;try{await api(`/api/documents/${docId}/tasks`,{method:"POST",body:JSON.stringify({title:taskTitle,due_date:taskDue||null,priority:taskPriority})});const d=await api(`/api/documents/${docId}`);setDoc(d);setTaskTitle("");setTaskDue("")}catch(e){setError(e.message)}}
+  async function toggleTask(task){try{await api(`/api/tasks/${task.id}`,{method:"PATCH",body:JSON.stringify({done:!task.done})});const d=await api(`/api/documents/${docId}`);setDoc(d)}catch(e){setError(e.message)}}
+  async function deleteTask(id){try{await api(`/api/tasks/${id}`,{method:"DELETE"});const d=await api(`/api/documents/${docId}`);setDoc(d)}catch(e){setError(e.message)}}
+  async function loadCards(){if(!doc)return;try{const d=await api(`/api/documents/${docId}/flashcards`);setCards(d.cards||[]);setCardReviews(d.reviews||[]);setCardIndex(0);setFlipped(false)}catch(e){setError(e.message)}}
+  async function rateCard(quality){const c=cards[cardIndex];if(!c)return;try{await api(`/api/documents/${docId}/flashcards/review`,{method:"POST",body:JSON.stringify({front:c.front,back:c.back,quality})});const d=await api(`/api/documents/${docId}/flashcards`);setCardReviews(d.reviews||[]);setCardIndex(i=>(i+1)%Math.max(cards.length,1));setFlipped(false)}catch(e){setError(e.message)}}
+  async function downloadExport(kind){try{const res=await api(`/api/exports/${docId}/${kind}`);const blob=await res.blob();const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`lunara-${kind}.md`;a.click();URL.revokeObjectURL(url)}catch(e){setError(e.message)}}
+  async function downloadPDF(){try{const res=await api(`/api/documents/${docId}/pdf`);const blob=await res.blob();const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=doc.document.file_name;a.click();URL.revokeObjectURL(url)}catch(e){setError(e.message)}}
+  async function showProgress(){setPage("Learning Progress");try{setProgress(await api("/api/progress"))}catch(e){setError(e.message)}}
+  function changePage(name){setPage(name);setNotice("");if(name==="Learning Progress")showProgress();if(name==="Settings")api("/api/settings").then(setSettings).catch(e=>setError(e.message));if(name==="Flashcards")loadCards()}
+  const summary=doc?.summary?.content;const tasks=doc?.tasks||[];const quiz=doc?.quiz;const currentCard=cards[cardIndex];
+  const reviewMap=useMemo(()=>Object.fromEntries(cardReviews.map(r=>[r.card_key,r])),[cardReviews]);
+  const dueCards=useMemo(()=>cards.filter(c=>{const key=c.key;const r=reviewMap[key];return !r||new Date(r.due_at)<=new Date(new Date().toDateString())}),[cards,reviewMap]);
+
+  if(!isLoaded)return <div className="app-loading">Opening your learning space…</div>;
+  if(!isSignedIn)return <div className="auth-page"><section className="auth-card"><p className="eyebrow">LUNARA AI</p><h1>Your learning space awaits.</h1><a className="btn primary" href="/sign-in">Sign in</a></section></div>;
+
+  return <div className="study-shell">
+    <aside className="sidebar"><a className="brand" href="/">LUNARA<span>✦</span></a><p className="side-tag">TURN DOCUMENTS INTO KNOWLEDGE</p>
+      {NAV.map(group=><div className="nav-group" key={group[0]}><div className="nav-label">{group[0]}</div>{group[1].map(([name,icon])=><button key={name} className={`nav-item ${page===name?"selected":""}`} onClick={()=>changePage(name)}><span>{icon}</span>{name}</button>)}</div>)}
+      <div className="sidebar-bottom"><div className="focus-mini"><div className="focus-head"><span>FOCUS TIMER</span><b>{formatTime(timerSeconds)}</b></div><div className="focus-actions"><button onClick={()=>{if(!timerRunning&&timerSeconds===0)setTimerSeconds(timerMinutes*60);setTimerRunning(v=>!v)}}>{timerRunning?"Pause":"Start"}</button><button onClick={()=>{setTimerRunning(false);setTimerSeconds(timerMinutes*60)}}>Reset</button></div></div><a href="/" className="back-home">← Back to LUNARA</a></div>
+    </aside>
+    <main className="main-panel"><header className="app-topbar"><div><div className="crumb">YOUR LEARNING SPACE / <b>{page.toUpperCase()}</b></div><h1>{pageTitle(page,doc?.document?.title)}</h1></div><div className="top-actions"><span className="online-dot">Cloud synced</span><span className="user-name">{user?.firstName||"Learner"}</span><UserButton afterSignOutUrl="/" /></div></header>
+      {error&&<div className="alert error">{error}<button onClick={()=>setError("")}>×</button></div>}{notice&&<div className="alert success">{notice}<button onClick={()=>setNotice("")}>×</button></div>}{busy&&<div className="busy-line"><span/>{busy}</div>}
+      {page==="Dashboard"&&<Dashboard dashboard={dashboard} docs={docs} onPage={changePage} onOpen={openDoc} />}
+      {page==="My Library"&&<Library docs={docs} filter={filter} setFilter={setFilter} onOpen={openDoc} onDelete={removeDoc} onUpload={uploadFile} title={title} setTitle={setTitle} paste={paste} setPaste={setPaste} addNotes={addNotes} busy={!!busy} />}
+      {page==="Document Workspace"&&<Workspace doc={doc} docs={docs} onOpen={openDoc} onTab={changePage} onSummary={makeSummary} onPDF={downloadPDF} onSimplify={async(text)=>{try{const d=await api(`/api/documents/${docId}/simplify`,{method:"POST",body:JSON.stringify({text})});setNotice("Simplified explanation generated.");return d.simplified}catch(e){setError(e.message);return ""}}} />}
+      {page==="AI Summaries"&&<Summaries doc={doc} docs={docs} onOpen={openDoc} summary={summary} onGenerate={makeSummary} />}
+      {page==="Ask LUNARA"&&<AskPanel doc={doc} docs={docs} onOpen={openDoc} onClear={clearChat} question={question} setQuestion={setQuestion} onAsk={ask} busy={!!busy} />}
+      {page==="Practice Quizzes"&&<QuizPanel doc={doc} docs={docs} onOpen={openDoc} quiz={quiz} answers={answers} setAnswers={setAnswers} result={quizResult} onGenerate={makeQuiz} onSubmit={submitQuiz} onRetake={()=>{setAnswers(Array(quiz?.questions?.length||5).fill(null));setQuizResult(null)}} />}
+      {page==="Flashcards"&&<Flashcards doc={doc} docs={docs} onOpen={openDoc} onPage={changePage} cards={cards} card={currentCard} index={cardIndex} flipped={flipped} setFlipped={setFlipped} setIndex={setCardIndex} dueCards={dueCards} onRate={rateCard} onLoad={loadCards} />}
+      {page==="Study Planner"&&<Planner doc={doc} docs={docs} onOpen={openDoc} tasks={tasks} title={taskTitle} setTitle={setTaskTitle} due={taskDue} setDue={setTaskDue} priority={taskPriority} setPriority={setTaskPriority} onAdd={addTask} onToggle={toggleTask} onDelete={deleteTask} />}
+      {page==="Learning Progress"&&<Progress progress={progress} onRefresh={showProgress} />}
+      {page==="Export Center"&&<Exports doc={doc} docs={docs} onOpen={openDoc} kind={exportKind} setKind={setExportKind} onDownload={downloadExport} />}
+      {page==="Settings"&&<SettingsPanel settings={settings} docCount={docs.length} onDeleteAll={removeAllDocs} />}
+      <footer className="app-footer">LUNARA AI · Your documents are private to your account · Source-grounded learning</footer>
+    </main>
   </div>;
 }
 
-function Stat({ label, value }) { return <div className="stat"><span className="muted small">{label}</span><strong>{value}</strong></div>; }
-
-function Summary({ doc, onMake, busy }) {
-  const s = doc.summary;
-  return (
-    <div>
-      <button className="btn primary" disabled={busy} onClick={onMake}>{s ? "Regenerate summary" : "Create summary"}</button>
-      {s && (
-        <div className="stack">
-          <h3>Overview</h3><p>{s.overview}</p>
-          <h3>Five key takeaways</h3><ol>{(s.key_takeaways || []).map((x, i) => <li key={i}>{x}</li>)}</ol>
-          <h3>Concepts</h3>{(s.concepts || []).map((c, i) => <p key={i}><b>{c.name}:</b> {c.explanation}</p>)}
-          <h3>Definitions</h3>{(s.definitions || []).map((c, i) => <p key={i}><b>{c.term}:</b> {c.meaning}</p>)}
-          <h3>Revision notes</h3><ul>{(s.revision_notes || []).map((x, i) => <li key={i}>{x}</li>)}</ul>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Ask({ doc, onAsk, busy }) {
-  const [q, setQ] = useState("");
-  return (
-    <div>
-      <form className="row" onSubmit={(e) => { e.preventDefault(); if (q.trim()) { onAsk(q.trim()); setQ(""); } }}>
-        <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask a question about this document" disabled={busy} />
-        <button className="btn primary" disabled={busy || !q.trim()}>Ask</button>
-      </form>
-      <div className="stack">
-        {(doc.qa || []).map((a, i) => (
-          <div key={i} className="qa card">
-            <p className="muted small">{a.question}</p>
-            <p><b>{a.answer}</b></p>
-            {a.quote && <blockquote>“{a.quote}” {a.page ? <span className="muted small">— page {a.page}</span> : <span className="muted small">— pasted notes</span>}</blockquote>}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Quiz({ doc, onMake, onComplete, busy }) {
-  const [picked, setPicked] = useState({});
-  const [submitted, setSubmitted] = useState(false);
-  const qs = doc.quiz;
-  const score = qs ? qs.reduce((n, q, i) => n + (picked[i] === q.answer_index ? 1 : 0), 0) : 0;
-  function submitQuiz() { if (qs && Object.keys(picked).length === qs.length && !submitted) { setSubmitted(true); onComplete(score, qs.length); } }
-  return (
-    <div>
-      <button className="btn primary" disabled={busy} onClick={() => { setPicked({}); setSubmitted(false); onMake(); }}>{qs ? "New quiz" : "Create 5-question quiz"}</button>
-      {qs && qs.map((q, i) => (
-        <div key={i} className="card qa">
-          <p><b>{i + 1}. {q.question}</b></p>
-          {q.options.map((o, j) => {
-            const done = picked[i] !== undefined;
-            const cls = !submitted ? (picked[i] === j ? "opt selected" : "opt") : j === q.answer_index ? "opt right" : picked[i] === j ? "opt wrong" : "opt";
-            return <button key={j} className={cls} disabled={submitted} onClick={() => setPicked({ ...picked, [i]: j })}>{o}</button>;
-          })}
-          {submitted && (
-            <p className="muted small">{picked[i] === q.answer_index ? "Correct. " : "Not quite. "}{q.explanation}
-              <br />Source: “{q.source_quote}”{q.page ? ` · page ${q.page}` : ""}</p>
-          )}
-        </div>
-      ))}
-      {qs && <div className="quiz-submit"><p className="muted small">{Object.keys(picked).length} of {qs.length} answered</p><button className="btn primary" disabled={submitted || Object.keys(picked).length !== qs.length} onClick={submitQuiz}>Submit quiz</button>{submitted && <h3>Your score: {score}/{qs.length} ({Math.round(score / qs.length * 100)}%)</h3>}</div>}
-    </div>
-  );
-}
-
-function Flashcards({ doc, onTab }) {
-  const [index, setIndex] = useState(0);
-  const [flipped, setFlipped] = useState(false);
-  const cards = [ ...(doc.summary?.definitions || []).map((x) => ({ front: x.term, back: x.meaning })), ...(doc.summary?.concepts || []).map((x) => ({ front: x.name, back: x.explanation })) ];
-  if (!cards.length) return <div><p>Create a document summary first. LUNARA will turn its concepts and definitions into review cards.</p><button className="btn primary" onClick={() => onTab("Summary")}>Go to Summary</button></div>;
-  const card = cards[index % cards.length];
-  return <div className="flash-wrap"><p className="muted small">Card {index + 1} of {cards.length} · Tap the card to reveal the answer</p><button className={`flashcard ${flipped ? "flipped" : ""}`} onClick={() => setFlipped(!flipped)}><span className="flash-label">{flipped ? "EXPLANATION" : "CONCEPT / TERM"}</span><strong>{flipped ? card.back : card.front}</strong><span className="flash-hint">{flipped ? "Tap to see term" : "Tap to reveal"}</span></button><div className="row"><button className="btn" onClick={() => { setIndex((index - 1 + cards.length) % cards.length); setFlipped(false); }}>Previous</button><button className="btn primary" onClick={() => { setIndex((index + 1) % cards.length); setFlipped(false); }}>Next card</button></div></div>;
-}
-
-function StudyPlan({ doc, value, onChange, onAdd, onToggle, onDelete }) {
-  const tasks = doc.tasks || [];
-  return <div><p className="muted">Create a lightweight checklist for this document. Your plan stays in this browser.</p><form className="row" onSubmit={(e) => { e.preventDefault(); onAdd(); }}><input className="input" value={value} onChange={(e) => onChange(e.target.value)} placeholder="e.g. Review chapter 2 for 20 minutes"/><button className="btn primary" disabled={!value.trim()}>Add task</button></form>{tasks.length ? <div className="task-list">{tasks.map((t) => <div className="task" key={t.id}><label><input type="checkbox" checked={t.done} onChange={() => onToggle(t.id)}/><span className={t.done ? "task-done" : ""}>{t.title}</span></label><button className="link danger" onClick={() => onDelete(t.id)}>Remove</button></div>)}</div> : <p className="muted">No tasks yet. Add one small study action to get started.</p>}</div>;
-}
-
-function Export({ doc }) {
-  function download() {
-    const lines = [`# ${doc.title}`, ""];
-    if (doc.summary) {
-      lines.push("## Overview", doc.summary.overview || "", "", "## Key takeaways");
-      (doc.summary.key_takeaways || []).forEach((x, i) => lines.push(`${i + 1}. ${x}`));
-      lines.push("", "## Concepts");
-      (doc.summary.concepts || []).forEach((c) => lines.push(`- **${c.name}:** ${c.explanation}`));
-      lines.push("", "## Revision notes");
-      (doc.summary.revision_notes || []).forEach((x) => lines.push(`- ${x}`));
-      lines.push("");
-    }
-    if (doc.qa?.length) { lines.push("## Answers"); doc.qa.forEach((a) => lines.push(`- **Q:** ${a.question}\n  **A:** ${a.answer}${a.quote ? ` (page ${a.page}: "${a.quote}")` : ""}`)); lines.push(""); }
-    if (doc.quiz) { lines.push("## Quiz"); doc.quiz.forEach((q, i) => { lines.push(`${i + 1}. ${q.question}`); q.options.forEach((o, j) => lines.push(`   ${String.fromCharCode(97 + j)}) ${o}${j === q.answer_index ? " ✓" : ""}`)); }); }
-    if (doc.tasks?.length) { lines.push("", "## Study plan"); doc.tasks.forEach((t) => lines.push(`- [${t.done ? "x" : " "}] ${t.title}`)); }
-    if (doc.quizAttempts?.length) { lines.push("", "## Quiz history"); doc.quizAttempts.forEach((a) => lines.push(`- ${a.score}/${a.total} (${Math.round(a.score / Math.max(a.total, 1) * 100)}%) · ${a.at}`)); }
-    const blob = new Blob([lines.join("\n")], { type: "text/markdown" });
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${doc.title}.md`; a.click();
-  }
-  return (
-    <div>
-      <p className="muted">Download the summary, answers and quiz as a Markdown file.</p>
-      <button className="btn primary" onClick={download}>Download Markdown</button>
-    </div>
-  );
-}
-
-function PasteBox({ onAdd, disabled }) {
-  const [t, setT] = useState("");
-  return (
-    <form className="paste" onSubmit={(e) => { e.preventDefault(); if (norm(t).length > 20) { onAdd("Pasted notes", t); setT(""); } }}>
-      <textarea className="input" rows={2} value={t} onChange={(e) => setT(e.target.value)} placeholder="Or paste your notes here" disabled={disabled} />
-      <button className="btn" disabled={disabled || norm(t).length <= 20}>Add notes</button>
-    </form>
-  );
-}
-
-async function post(url, body) {
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
-  return data;
-}
+function pageTitle(page,title){return page==="Document Workspace"&&title?title:({Dashboard:"Welcome back.","My Library":"Your knowledge library","Document Workspace":"Document workspace","Ask LUNARA":"Ask with evidence","AI Summaries":"Understand the big picture","Practice Quizzes":"Test your understanding",Flashcards:"Remember what matters","Study Planner":"Plan your next session","Learning Progress":"Your learning, measured","Export Center":"Take your knowledge with you",Settings:"Your preferences"}[page]||page)}
+function formatTime(s){return `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`}
+function Dashboard({dashboard,docs,onPage,onOpen}){const stats=dashboard?.stats||{};return <div className="page-content"><section className="welcome-banner"><div><p className="eyebrow">A LITTLE PROGRESS, EVERY DAY</p><h2>Make understanding<br/><em>your superpower.</em></h2><p>Turn your documents into clear explanations, trusted answers and lasting knowledge.</p><button className="primary-btn" onClick={()=>onPage("My Library")}>Add study material <span>↗</span></button></div><div className="orbit-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="orbit-core">✦</div><i/><i/><i/></div></section>
+  <div className="metric-grid"><Metric label="Documents" value={stats.total_documents??0} hint="In your library"/><Metric label="Summaries" value={stats.summaries??0} hint="Ready to revise"/><Metric label="Questions asked" value={stats.questions_asked??0} hint="Curiosity in action"/><Metric label="Quiz average" value={`${Math.round(stats.average_quiz_score||0)}%`} hint={`${stats.quizzes_completed??0} attempts`}/></div>
+  <div className="section-heading"><div><p className="eyebrow">PICK UP WHERE YOU LEFT OFF</p><h2>Continue learning</h2></div><button className="text-btn" onClick={()=>onPage("My Library")}>View library →</button></div>
+  {docs.length?<div className="document-grid">{docs.slice(0,4).map(d=><button className="document-card" key={d.id} onClick={()=>onOpen(d.id)}><span className="doc-type">{d.source_type?.toUpperCase()} · {d.page_count?`${d.page_count} PAGES`:"NOTES"}</span><strong>{d.title}</strong><span className="doc-foot">{d.has_summary?"Summary ready":"Summary not generated"}<b>↗</b></span></button>)}</div>:<Empty title="Your library is waiting" text="Upload a PDF or paste your notes to create your first study space." action="Open library" onClick={()=>onPage("My Library")}/>}
+  <div className="section-heading"><div><p className="eyebrow">YOUR RECENT ACTIVITY</p><h2>Study rhythm</h2></div></div><div className="activity-list">{(dashboard?.activity||[]).length?(dashboard.activity.slice(0,6).map((a,i)=><div className="activity-row" key={i}><span className="activity-mark">✦</span><div><b>{activityText(a)}</b><small>{a.title||"LUNARA"} · {new Date(a.created_at).toLocaleString()}</small></div></div>)):<p className="muted">Your learning activity will appear here.</p>}</div></div>}
+function activityText(a){return ({upload:"Added a document",summary:"Generated a summary",question:"Asked LUNARA a question",quiz_completed:`Completed a quiz (${a.detail||""})`,export:"Exported study material"})[a.kind]||a.kind}
+function Metric({label,value,hint}){return <div className="metric-card"><span>{label}</span><strong>{value}</strong><small>{hint}</small></div>}
+function Empty({title,text,action,onClick}){return <div className="empty-state"><div className="empty-star">✧</div><h3>{title}</h3><p>{text}</p>{action&&<button className="primary-btn" onClick={onClick}>{action}</button>}</div>}
+function Library({docs,filter,setFilter,onOpen,onDelete,onUpload,title,setTitle,paste,setPaste,addNotes,busy}){const shown=docs.filter(d=>filter==="All"||(filter==="Ready"&&d.status==="ready")||(filter==="With summary"&&d.has_summary)||(filter==="With quiz"&&d.has_quiz));return <div className="page-content"><div className="upload-panel"><div><p className="eyebrow">ADD TO YOUR LIBRARY</p><h2>Bring your learning material.</h2><p>PDF documents or your own notes. Your work is saved to your account and available across devices.</p></div><div className="upload-controls"><input className="field" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Document title (optional)"/><label className="primary-btn upload-label">↑ Upload PDF<input type="file" accept="application/pdf" hidden disabled={busy} onChange={e=>e.target.files?.[0]&&onUpload(e.target.files[0])}/></label></div><textarea className="field paste-field" rows="3" value={paste} onChange={e=>setPaste(e.target.value)} placeholder="Or paste your lecture notes, textbook excerpts or revision material…"/><button className="secondary-btn" disabled={busy||paste.trim().length<40} onClick={addNotes}>Save pasted notes</button><small className="muted">PDF limit is configured on the backend. Scanned PDFs need OCR before upload.</small></div>
+  <div className="section-heading"><div><p className="eyebrow">YOUR COLLECTION</p><h2>{docs.length} documents</h2></div><div className="filter-row">{["All","Ready","With summary","With quiz"].map(f=><button key={f} className={filter===f?"filter active":"filter"} onClick={()=>setFilter(f)}>{f}</button>)}</div></div>
+  {shown.length?<div className="document-grid">{shown.map(d=><div className="document-card library-card" key={d.id}><button className="doc-open" onClick={()=>onOpen(d.id)}><span className="doc-type">{d.source_type?.toUpperCase()} · {d.page_count?`${d.page_count} PAGES`:"NOTES"}</span><strong>{d.title}</strong><span className="doc-foot">{d.has_summary?"Summary ready":"Ready to study"}<b>↗</b></span></button><button className="delete-link" onClick={()=>onDelete(d.id)}>Delete</button></div>)}</div>:<Empty title="No documents in this view" text="Upload a PDF or paste notes to start building your knowledge library."/>}</div>}
+function DocPicker({docs,onOpen}){if(!docs.length)return <Empty title="Choose a document to begin" text="Add a PDF or notes from My Library first."/>;return <div className="picker-grid">{docs.map(d=><button key={d.id} className="picker-card" onClick={()=>onOpen(d.id)}><span>{d.source_type?.toUpperCase()}</span><b>{d.title}</b><small>{d.page_count?`${d.page_count} pages`:"Pasted notes"}</small></button>)}</div>}
+function Workspace({doc,docs,onOpen,onTab,onSummary,onPDF,onSimplify}){const [search,setSearch]=useState("");const [simplified,setSimplified]=useState("");if(!doc)return <div className="page-content"><div className="section-heading"><div><p className="eyebrow">DOCUMENT WORKSPACE</p><h2>Select your material</h2></div></div><DocPicker docs={docs} onOpen={onOpen}/></div>;const pages=doc.pages||[];const filtered=pages.filter(p=>!search||p.text.toLowerCase().includes(search.toLowerCase()));return <div className="page-content"><div className="doc-summary-head"><div><p className="eyebrow">{doc.document.source_type.toUpperCase()} · {doc.document.page_count||"UNPAGED"} PAGES</p><h2>{doc.document.title}</h2><p>{doc.document.char_count?.toLocaleString()} characters · Added {new Date(doc.document.created_at).toLocaleDateString()}</p></div><button className="secondary-btn" onClick={onPDF} disabled={doc.document.source_type!=="pdf"}>Download original PDF</button></div><div className="tool-launch-grid">{[["AI Summaries","Build a structured revision guide"],["Ask LUNARA","Ask questions with verified quotes"],["Practice Quizzes","Check what you understand"],["Flashcards","Remember concepts with spaced review"]].map(([t,s])=><button key={t} className="tool-launch" onClick={()=>onTab(t)}><b>{t}</b><small>{s}</small><span>↗</span></button>)}</div><div className="section-heading"><div><p className="eyebrow">SOURCE READER</p><h2>Original document text</h2></div><input className="field search-field" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search this document…"/></div>{filtered.map(p=><article className="source-page" key={p.page_no}><div className="page-number">{p.page_no?`PAGE ${p.page_no}`:"PASTED NOTES"}</div><p>{p.text}</p>{p.text.length>60&&<button className="text-btn" onClick={async()=>setSimplified(await onSimplify(p.text.slice(0,10000)))}>Explain this page simply ↗</button>}</article>)}{simplified&&<div className="content-card"><p className="eyebrow">SIMPLIFIED EXPLANATION</p><p>{simplified}</p></div>}</div>}
+function Summaries({doc,docs,onOpen,summary,onGenerate}){if(!doc)return <div className="page-content"><DocPicker docs={docs} onOpen={onOpen}/></div>;return <div className="page-content"><div className="content-card summary-intro"><div><p className="eyebrow">DOCUMENT-GROUNDED STUDY GUIDE</p><h2>{doc.document.title}</h2><p>Overview, key takeaways, concepts, definitions, facts and revision notes—built from your uploaded source.</p></div><button className="primary-btn" onClick={onGenerate}>{summary?"Regenerate summary":"Generate summary"}</button></div>{summary?<><div className="content-card"><p className="eyebrow">THE BIG PICTURE</p><h2>Overview</h2><p>{summary.overview}</p></div><div className="content-card"><p className="eyebrow">REMEMBER THESE</p><h2>Five key takeaways</h2><ol className="takeaway-list">{(summary.key_takeaways||[]).map((x,i)=><li key={i}><span>{String(i+1).padStart(2,"0")}</span>{x}</li>)}</ol></div><div className="two-col">{[["Important concepts",summary.important_concepts||[],"name","explanation"],["Definitions",summary.definitions||[],"term","definition"]].map(([title,items,k,v])=><div className="content-card" key={title}><h3>{title}</h3>{items.length?items.map((x,i)=><p key={i}><b>{x[k]}</b><br/>{x[v]}</p>):<p className="muted">No items identified.</p>}</div>)}</div><div className="two-col"><div className="content-card"><h3>Important facts</h3><ul>{(summary.important_facts||[]).map((x,i)=><li key={i}>{x}</li>)}</ul></div><div className="content-card"><h3>Revision notes</h3><ul>{(summary.revision_notes||[]).map((x,i)=><li key={i}>{x}</li>)}</ul></div></div><div className="content-card"><p className="eyebrow">IN PLAIN LANGUAGE</p><h3>Simplified explanation</h3><p>{summary.simplified_explanation||"Not generated."}</p></div></>:<Empty title="Your study guide is not ready yet" text="Generate a summary to extract the most important ideas from your document." action="Generate summary" onClick={onGenerate}/>}</div>}
+function AskPanel({doc,docs,onOpen,onClear,question,setQuestion,onAsk,busy}){if(!doc)return <div className="page-content"><DocPicker docs={docs} onOpen={onOpen}/></div>;return <div className="page-content"><div className="chat-context"><p className="eyebrow">ASKING ABOUT</p><b>{doc.document.title}</b><small>Answers are grounded in this document only. Every quotation is checked against the stored text.</small><button className="text-btn" onClick={onClear}>Clear chat history</button></div><div className="chat-history">{(doc.chat||[]).length?(doc.chat||[]).map((m,i)=><div className={`chat-message ${m.role}`} key={i}><span>{m.role==="user"?"YOU":"LUNARA"}</span>{m.role==="user"?<p>{m.content}</p>:<div><p>{m.content?.direct_answer||m.content}</p>{m.content?.simple_explanation&&<p className="muted">{m.content.simple_explanation}</p>}{(m.content?.evidence||[]).map((ev,j)=><blockquote key={j}>{ev.quote}<small>{ev.page?`Page ${ev.page}`:"Page not available"}</small></blockquote>)}</div>}</div>):<Empty title="Ask your first question" text="Try: Explain the main idea, define a key term, or compare two concepts in this document."/>}</div><form className="ask-form" onSubmit={e=>{e.preventDefault();onAsk()}}><textarea className="field" value={question} onChange={e=>setQuestion(e.target.value)} placeholder="Ask a question about this document…" rows="2"/><button className="primary-btn" disabled={busy||!question.trim()}>Ask LUNARA ↗</button></form></div>}
+function QuizPanel({doc,docs,onOpen,quiz,answers,setAnswers,result,onGenerate,onSubmit,onRetake}){if(!doc)return <div className="page-content"><DocPicker docs={docs} onOpen={onOpen}/></div>;if(!quiz)return <div className="page-content"><Empty title="Ready to test your understanding?" text="Generate five multiple-choice questions from your document. Each question is validated against a source quotation." action="Generate practice quiz" onClick={onGenerate}/></div>;return <div className="page-content"><div className="content-card"><div className="section-heading"><div><p className="eyebrow">PRACTICE QUIZ</p><h2>{doc.document.title}</h2></div><button className="secondary-btn" onClick={onGenerate}>New quiz</button></div>{result?<><div className="quiz-score"><strong>{Math.round(result.percentage)}%</strong><span>{result.score} of {result.total} correct</span></div>{quiz.questions.map((q,i)=><div className="quiz-question" key={i}><b>{i+1}. {q.question}</b><p className="answer-reveal">Correct answer: {q.options[result.review?.[i]?.correct_index ?? 0]}</p><p>{result.review?.[i]?.explanation}</p><blockquote>{result.review?.[i]?.source_quote}<small>{result.review?.[i]?.page?`Page ${result.review[i].page}`:"Page not available"}</small></blockquote></div>)}<button className="primary-btn" onClick={onRetake}>Retake quiz</button></>:<><div className="quiz-progress">{answers.filter(x=>x!==null).length} / {quiz.questions.length} answered</div>{quiz.questions.map((q,i)=><div className="quiz-question" key={i}><b>{i+1}. {q.question}</b>{q.options.map((o,j)=><label className={`quiz-option ${answers[i]===j?"chosen":""}`} key={j}><input type="radio" name={`q-${i}`} checked={answers[i]===j} onChange={()=>setAnswers(a=>a.map((v,k)=>k===i?j:v))}/><span>{String.fromCharCode(65+j)}.</span>{o}</label>)}</div>)}<button className="primary-btn" disabled={answers.some(x=>x===null)} onClick={onSubmit}>Submit answers ↗</button></>}</div></div>}
+function Flashcards({doc,docs,onOpen,onPage,cards,card,index,flipped,setFlipped,setIndex,dueCards,onRate,onLoad}){useEffect(()=>{if(doc?.document?.id)onLoad()},[doc?.document?.id]);if(!doc)return <div className="page-content"><DocPicker docs={docs} onOpen={onOpen}/></div>;if(!cards.length)return <div className="page-content"><Empty title="Create flashcards from your summary" text="Generate an AI summary first. LUNARA will turn concepts, definitions and takeaways into review cards." action="Open AI summaries" onClick={()=>onPage("AI Summaries")}/></div>;return <div className="page-content"><div className="section-heading"><div><p className="eyebrow">SPACED REPETITION</p><h2>{dueCards.length} cards due for review</h2><p className="muted">Rate each card to schedule its next review using an SM-2 style interval.</p></div><span className="small muted">{index+1} / {cards.length}</span></div><button className={`review-card ${flipped?"revealed":""}`} onClick={()=>setFlipped(v=>!v)}><span>{flipped?"EXPLANATION":"CONCEPT / TERM"}</span><strong>{flipped?card?.back:card?.front}</strong><small>Tap to {flipped?"see the term":"reveal the answer"}</small></button>{flipped&&<div className="rating-row"><button onClick={()=>onRate(1)}>Again</button><button onClick={()=>onRate(3)}>Hard</button><button onClick={()=>onRate(4)}>Good</button><button onClick={()=>onRate(5)}>Easy</button></div>}<div className="row-actions"><button className="secondary-btn" onClick={()=>{setIndex(i=>(i-1+cards.length)%cards.length);setFlipped(false)}}>Previous</button><button className="secondary-btn" onClick={()=>{setIndex(i=>(i+1)%cards.length);setFlipped(false)}}>Next card</button></div></div>}
+function Planner({doc,docs,onOpen,tasks,title,setTitle,due,setDue,priority,setPriority,onAdd,onToggle,onDelete}){if(!doc)return <div className="page-content"><DocPicker docs={docs} onOpen={onOpen}/></div>;return <div className="page-content"><div className="content-card"><p className="eyebrow">STUDY PLAN</p><h2>{doc.document.title}</h2><p>Break your learning into small, achievable actions. Add a due date and priority to keep momentum.</p><form className="task-form" onSubmit={e=>{e.preventDefault();onAdd()}}><input className="field" value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Revise chapter 2 for 25 minutes"/><input className="field" type="date" value={due} onChange={e=>setDue(e.target.value)}/><select className="field" value={priority} onChange={e=>setPriority(e.target.value)}><option value="low">Low priority</option><option value="medium">Medium priority</option><option value="high">High priority</option></select><button className="primary-btn" disabled={!title.trim()}>Add task</button></form><div className="task-list">{tasks.length?tasks.map(t=><div className="task-row" key={t.id}><input type="checkbox" checked={t.done} onChange={()=>onToggle(t)}/><div className={t.done?"task-complete":""}><b>{t.title}</b><small>{t.due_date?`Due ${t.due_date}`:"No due date"} · {t.priority} priority</small></div><button className="delete-link" onClick={()=>onDelete(t.id)}>Remove</button></div>):<p className="muted">No study tasks yet. Add one small next step.</p>}</div></div></div>}
+function Progress({progress,onRefresh}){if(!progress)return <div className="page-content"><Empty title="Loading your learning insights" text="Your study history is being collected."/></div>;const s=progress.stats||{};return <div className="page-content"><div className="metric-grid"><Metric label="Documents" value={s.documents||0} hint="In your library"/><Metric label="Questions asked" value={s.questions||0} hint="With LUNARA"/><Metric label="Quiz attempts" value={s.quiz_attempts||0} hint="Knowledge checks"/><Metric label="Study streak" value={`${progress.streak_days||0} days`} hint="Consecutive study days"/></div><div className="two-col"><div className="content-card"><p className="eyebrow">PERFORMANCE</p><h2>{Math.round(s.average_score||0)}% average quiz score</h2><p>Total recorded focus time: {Math.round((s.study_seconds||0)/60)} minutes.</p></div><div className="content-card"><p className="eyebrow">RECENT RESULTS</p>{(progress.attempts||[]).length?progress.attempts.slice(0,10).map(a=><p className="progress-row" key={a.id}><b>{a.title}</b><span>{a.score}/{a.total} · {Math.round(a.score/Math.max(a.total,1)*100)}%</span></p>):<p className="muted">Complete a quiz to see your progress.</p>}</div></div><button className="secondary-btn" onClick={onRefresh}>Refresh insights</button></div>}
+function Exports({doc,docs,onOpen,kind,setKind,onDownload}){if(!doc)return <div className="page-content"><DocPicker docs={docs} onOpen={onOpen}/></div>;const kinds=[["summary","Full structured summary"],["key-points","Five key takeaways"],["quiz","Quiz questions without answers"],["answer-key","Quiz answer key and page references"],["explanations","Quiz explanations and source quotes"],["qa-history","Question and answer history"]];return <div className="page-content"><div className="content-card"><p className="eyebrow">EXPORT CENTER</p><h2>{doc.document.title}</h2><p>Download your stored study material as portable Markdown files.</p><div className="export-grid">{kinds.map(([k,label])=><button className={`export-option ${kind===k?"selected":""}`} key={k} onClick={()=>setKind(k)}><span>↓</span><b>{label}</b><small>.md · Markdown</small></button>)}</div><button className="primary-btn" onClick={()=>onDownload(kind)}>Download selected export ↗</button></div></div>}
+function SettingsPanel({settings,docCount,onDeleteAll}){return <div className="page-content"><div className="content-card"><p className="eyebrow">ACCOUNT & SECURITY</p><h2>Private by design.</h2><p>Your study materials are stored in Neon PostgreSQL and every API request is scoped to your Clerk user identity.</p><div className="settings-row"><span>Authentication</span><b>{settings?.auth||"Clerk"}</b></div><div className="settings-row"><span>Database</span><b>{settings?.database||"Neon PostgreSQL"}</b></div><div className="settings-row"><span>AI providers</span><b>{settings?.providers?.join(", ")||"Not configured"}</b></div><div className="settings-row"><span>Maximum PDF size</span><b>{settings?.max_upload_mb??20} MB</b></div><div className="settings-row"><span>Maximum pages</span><b>{settings?.max_pages??600}</b></div><div className="settings-row"><span>Document retention</span><b>{settings?.retention_days===0?"Until you delete":`${settings?.retention_days??30} days`}</b></div><div className="settings-row"><span>Documents in your library</span><b>{docCount}</b></div><div style={{marginTop:22}}><button className="secondary-btn" disabled={!docCount} onClick={onDeleteAll}>Delete all my documents</button></div></div></div>}
