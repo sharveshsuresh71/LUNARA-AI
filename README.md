@@ -108,3 +108,9 @@ pytest -q
 ```
 
 The frontend tests cover source retrieval/validation, product branding, authentication wiring and the workspace feature surface. Backend source tests cover PDF parsing, page references, retrieval, quote verification and long-document summary logic. Live Clerk, Neon, Render and Gemini/Groq credentials are required for full deployment smoke tests.
+
+## Guest mode and accounts
+
+- **Guest mode (default):** `/app` works without signing in. The browser keeps a random guest ID (`lunara-guest-id` in localStorage) and sends it as `X-Guest-Id`. Guest data is stored in Neon under `guest:<id>` and is limited to `LUNARA_GUEST_MAX_DOCS` documents (default 10). Anyone who clears browser storage starts a new guest library, and guest libraries are not merged into an account when the user signs up.
+- **Accounts (optional):** when Clerk keys are set, a signed-in request sends `Authorization: Bearer <session JWT>`, which the backend verifies against Clerk JWKS. A bearer token that fails verification is rejected; it never falls back to guest mode.
+- Guest IDs and Clerk user IDs use separate owner prefixes, so guest data cannot be read through an account and vice versa.

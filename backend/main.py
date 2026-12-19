@@ -36,7 +36,7 @@ _jwks = PyJWKClient(CLERK_JWKS_URL, cache_keys=True) if CLERK_JWKS_URL else None
 app = FastAPI(title="LUNARA AI API", version=APP_VERSION, docs_url="/docs" if os.getenv("ENABLE_API_DOCS", "true").lower() == "true" else None)
 app.add_middleware(CORSMiddleware, allow_origins=FRONTEND_ORIGINS, allow_credentials=True,
                    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-                   allow_headers=["Authorization", "Content-Type"])
+                   allow_headers=["Authorization", "Content-Type", "X-Guest-Id"])
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (
@@ -105,23 +105,37 @@ def startup():
                 conn.execute("DELETE FROM documents WHERE created_at < now() - (%s * interval '1 day')", (retention,))
 
 
+GUEST_ID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+GUEST_MAX_DOCS = int(os.getenv("LUNARA_GUEST_MAX_DOCS", "10"))
+
+
 async def auth_user(request: Request):
+    """Resolve the data owner for a request.
+
+    Account mode: a valid Clerk session JWT (Authorization: Bearer ...) -> owner is the Clerk user id.
+    Guest mode:   no bearer token and a well-formed X-Guest-Id header -> owner is "guest:<uuid>".
+    A bearer token that fails verification is always rejected; it never falls back to guest mode.
+    Clerk user ids start with "user_", so guest owners cannot collide with account owners.
+    """
     header = request.headers.get("authorization", "")
-    if not header.startswith("Bearer "):
-        raise HTTPException(401, "Sign in to continue.")
-    if not _jwks or not CLERK_ISSUER:
-        raise HTTPException(503, "Clerk is not configured on the API. Set CLERK_ISSUER and CLERK_JWKS_URL.")
-    token = header[7:].strip()
-    try:
-        signing_key = _jwks.get_signing_key_from_jwt(token).key
-        claims = jwt.decode(token, signing_key, algorithms=["RS256"], issuer=CLERK_ISSUER,
-                            options={"verify_aud": False})
-        user_id = claims.get("sub")
-        if not user_id:
-            raise ValueError("Missing subject")
-        return str(user_id)
-    except Exception:
-        raise HTTPException(401, "Your session has expired. Please sign in again.")
+    if header.startswith("Bearer "):
+        if not _jwks or not CLERK_ISSUER:
+            raise HTTPException(503, "Accounts are not configured on the API. Guest mode still works.")
+        token = header[7:].strip()
+        try:
+            signing_key = _jwks.get_signing_key_from_jwt(token).key
+            claims = jwt.decode(token, signing_key, algorithms=["RS256"], issuer=CLERK_ISSUER,
+                                options={"verify_aud": False})
+            user_id = claims.get("sub")
+            if not user_id:
+                raise ValueError("Missing subject")
+            return str(user_id)
+        except Exception:
+            raise HTTPException(401, "Your session has expired. Please sign in again.")
+    guest = request.headers.get("x-guest-id", "").strip().lower()
+    if GUEST_ID_RE.match(guest):
+        return f"guest:{guest}"
+    raise HTTPException(401, "Start a guest session or sign in to continue.")
 
 
 def owned_doc(conn, owner: str, doc_id: str, include_pages: bool = False):
@@ -167,7 +181,7 @@ def health():
             db_ok = True
         except Exception: pass
     return {"status": "healthy" if db_ok else "degraded", "database": db_ok,
-            "clerk": bool(CLERK_ISSUER and CLERK_JWKS_URL),
+            "clerk": bool(CLERK_ISSUER and CLERK_JWKS_URL), "guest_mode": True,
             "ai": bool(os.getenv("GEMINI_API_KEY") or os.getenv("GROQ_API_KEY")), "version": APP_VERSION}
 
 
@@ -219,6 +233,10 @@ async def create_document(file: UploadFile | None = File(default=None), title: s
         raise HTTPException(400, "Choose a PDF or paste notes first.")
     chunks = chunk_document(extracted, settings); doc_id = uuid.uuid4().hex
     with db() as conn:
+        if owner.startswith("guest:"):
+            count = conn.execute("SELECT count(*) AS n FROM documents WHERE owner_id=%s", (owner,)).fetchone()["n"]
+            if count >= GUEST_MAX_DOCS:
+                raise HTTPException(429, f"Guest libraries are limited to {GUEST_MAX_DOCS} documents. Create an account to keep more.")
         conn.execute("INSERT INTO documents(id,owner_id,title,file_name,source_type,page_count,char_count,status,raw_pdf) VALUES(%s,%s,%s,%s,%s,%s,%s,'ready',%s)",
                      (doc_id, owner, final_title[:180], file_name[:240], source_type, extracted.page_count, extracted.char_count, raw_pdf))
         conn.executemany("INSERT INTO pages(doc_id,page_no,text) VALUES(%s,%s,%s)", [(doc_id,p.page_no,p.text) for p in extracted.pages])
