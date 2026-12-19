@@ -4,9 +4,9 @@ import { getGuestId } from "../lib/guest";
 
 const API = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
 const NAV = [
-  ["Learning", [["Dashboard","⌂"],["My Library","▤"],["Document Workspace","◫"]]],
-  ["Study tools", [["Ask LUNARA","✧"],["AI Summaries","≋"],["Practice Quizzes","✓"],["Flashcards","▣"],["Study Planner","◷"]]],
-  ["Insights", [["Learning Progress","↗"],["Export Center","⇩"],["Settings","⚙"]]],
+  ["Library", [["Dashboard","⌂"],["My Library","▤"]]],
+  ["This document", [["Document Workspace","◫"],["AI Summaries","≋"],["Ask LUNARA","✧"],["Practice Quizzes","✓"],["Flashcards","▣"],["Study Planner","◷"]]],
+  ["Track", [["Learning Progress","↗"],["Export Center","⇩"],["Settings","⚙"]]],
 ];
 
 export default function StudyApp({ clerkConfigured }) {
