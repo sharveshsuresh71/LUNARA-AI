@@ -1,25 +1,24 @@
-LUNARA AI — VERCEL CONFIG REPLACEMENT
+LUNARA AI — REPLACEMENT PACKAGE
 
-IMPORTANT: Do not just extract these files over an old checkout. Remove the old
-Next.js config from the Git repository first. This ZIP intentionally contains
-only next.config.cjs (CommonJS), compatible with package.json using "type": "module".
+This ZIP contains the full Next.js application, not only the landing page.
 
-1. Extract this ZIP into the ROOT of the GitHub repository — the same folder
-   that contains package.json. The ZIP is flat; do not create another nested folder.
-2. Delete any old config files in that same folder:
-      next.config.js
-      next.config.mjs
-   Keep only next.config.cjs.
-3. Commit and push the deletion and replacement together.
-4. In Vercel → Project Settings → General, set Root Directory to the repository
-   root (or the folder that now contains this package.json).
-5. Redeploy the newest commit with Clear Build Cache enabled.
+ROUTES
+- /             Landing page
+- /app          Full study workspace (upload PDF, paste notes, summaries, AI tutor,
+                quizzes, flashcards, study plan and Markdown export)
+- /landing.html Same landing page as /
 
-If the log still says it is loading /vercel/build/next.config.js, Vercel is not
-building this replacement root/commit, or a next.config.js still exists there.
+DESIGN UPDATE
+- Removed the old petal / bird / flower animation and its external 3D dependencies.
+- Replaced it with a restrained midnight-violet, lavender and silver document/knowledge visual.
+- Updated all landing-page copy to describe LUNARA AI's real study features.
+- Added clear, repeated links to the study workspace and a link back to the landing page.
 
-Build command: npm run build
-Install command: npm install
+REPLACEMENT STEPS
+1. Extract this ZIP into the root of the GitHub repository (the same folder as package.json).
+2. Delete old project files that are not in this package, especially any old next.config.js or next.config.cjs.
+3. Keep only next.config.mjs from this package.
+4. Commit and push the complete replacement, including file deletions.
+5. In Vercel, set Root Directory to this repository root and redeploy with Clear Build Cache.
 
-This archive does not prove that a live Vercel deployment or provider API calls
-have succeeded. Check the Vercel build log after deploying.
+The package uses package.json with type=module and next.config.mjs with export default.

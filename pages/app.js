@@ -103,10 +103,11 @@ export default function StudyApp() {
     <>
       <Head><title>Study Workspace | LUNARA AI</title><meta name="robots" content="noindex" /></Head>
       <header className="top">
-        <a className="brand" href="/landing.html" aria-label="LUNARA AI home">LUNARA <span>AI</span></a>
+        <a className="brand" href="/" aria-label="LUNARA AI home">LUNARA <span>AI</span></a>
         <nav className="top-nav" aria-label="Main navigation">
           <button className={!doc ? "nav-link active" : "nav-link"} onClick={() => setActiveId(null)}>Dashboard</button>
           <button className="nav-link" onClick={() => document.getElementById("documents")?.scrollIntoView({ behavior: "smooth" })}>My documents</button>
+          <a className="nav-link" href="/">Landing page</a>
           {doc && <button className="nav-link" onClick={() => setTab("AI Tutor")}>AI tutor</button>}
         </nav>
         <a className="btn top-action" href="#documents">Add document</a>
