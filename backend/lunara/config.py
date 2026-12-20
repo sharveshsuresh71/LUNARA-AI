@@ -30,7 +30,7 @@ class Settings:
     context_budget_chars: int = _int("LUNARA_CONTEXT_BUDGET", 48_000)
     llm_timeout_s: int = _int("LLM_TIMEOUT_SECONDS", 60)
     llm_max_retries: int = _int("LLM_MAX_RETRIES", 2)
-    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
     groq_model: str = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
     llm_provider: str = os.getenv("LLM_PROVIDER", "auto").lower()  # auto | gemini | groq
     # Uploaded documents older than this many days are deleted automatically (0 = keep forever).

@@ -1,5 +1,8 @@
-import { useEffect } from "react";
 export default function Home() {
-  useEffect(() => { window.location.replace("/landing.html"); }, []);
-  return <p style={{ padding: 40, fontFamily: "Inter, sans-serif" }}>Loading LUNARA AI…</p>;
+  return null;
+}
+
+// Redirect on the server so visitors never see a blank React loading screen.
+export async function getServerSideProps() {
+  return { redirect: { destination: "/landing.html", permanent: false } };
 }

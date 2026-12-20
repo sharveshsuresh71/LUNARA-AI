@@ -239,8 +239,16 @@ async def create_document(file: UploadFile | None = File(default=None), title: s
                 raise HTTPException(429, f"Guest libraries are limited to {GUEST_MAX_DOCS} documents. Create an account to keep more.")
         conn.execute("INSERT INTO documents(id,owner_id,title,file_name,source_type,page_count,char_count,status,raw_pdf) VALUES(%s,%s,%s,%s,%s,%s,%s,'ready',%s)",
                      (doc_id, owner, final_title[:180], file_name[:240], source_type, extracted.page_count, extracted.char_count, raw_pdf))
-        conn.executemany("INSERT INTO pages(doc_id,page_no,text) VALUES(%s,%s,%s)", [(doc_id,p.page_no,p.text) for p in extracted.pages])
-        conn.executemany("INSERT INTO chunks(doc_id,chunk_index,page_start,page_end,text) VALUES(%s,%s,%s,%s,%s)", [(doc_id,c.index,c.page_start,c.page_end,c.text) for c in chunks])
+        # Psycopg 3 exposes executemany() on cursors, not Connection objects.
+        with conn.cursor() as cur:
+            cur.executemany(
+                "INSERT INTO pages(doc_id,page_no,text) VALUES(%s,%s,%s)",
+                [(doc_id, page.page_no, page.text) for page in extracted.pages],
+            )
+            cur.executemany(
+                "INSERT INTO chunks(doc_id,chunk_index,page_start,page_end,text) VALUES(%s,%s,%s,%s,%s)",
+                [(doc_id, chunk.index, chunk.page_start, chunk.page_end, chunk.text) for chunk in chunks],
+            )
         log_activity(conn, owner, "upload", doc_id, file_name)
     return {"id": doc_id, "title": final_title, "file_name": file_name, "source_type": source_type,
             "page_count": extracted.page_count, "char_count": extracted.char_count, "status": "ready"}
