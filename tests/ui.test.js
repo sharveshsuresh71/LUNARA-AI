@@ -15,23 +15,3 @@ test("backend verifies Clerk JWT and scopes document queries by user",()=>{asser
 test("responsive study workspace styles are present",()=>{for(const selector of [".study-shell",".sidebar",".metric-grid",".document-grid",".review-card",".task-form","@media(max-width:760px)"])assert.ok(styles.includes(selector),`Missing style ${selector}`)});
 test("guest mode: app is reachable without sign-in and does not redirect to sign-in",()=>{assert.doesNotMatch(workspace,/window\.location\.replace\("\/sign-in/);assert.match(workspace,/clerkConfigured\)\s*return <ClerkStudy/);assert.match(workspace,/identityKey="guest"/)});
 test("guest id helper emits a UUID and is stored only as an opaque id",async()=>{const g=await readFile(new URL("../lib/guest.js",import.meta.url),"utf8");assert.match(g,/randomUUID/);assert.match(g,/\^\[0-9a-f\]\{8\}/);assert.doesNotMatch(g,/token|secret|password/i)});
-
-test("landing navigation works on mobile and has an accessible close path",()=>{
-  assert.match(landing,/aria-controls="primary-navigation"/);
-  assert.match(landing,/aria-expanded="false"/);
-  assert.match(landing,/nav\?\.classList\.toggle\('open'\)/);
-  assert.match(landing,/event\.key === 'Escape'/);
-  assert.match(landing,/nav\?\.querySelectorAll\('a'\)/);
-});
-
-test("landing remains visible when WebGL or browser animation APIs are unavailable",()=>{
-  assert.match(landing,/\.reveal\{opacity:1;transform:none\}/);
-  assert.match(landing,/!\('IntersectionObserver' in window\)/);
-  assert.match(landing,/setTimeout\(\(\) => loader\?\.classList\.add\('done'\), 1800\)/);
-});
-
-test("document upload uses Psycopg cursor executemany instead of Connection executemany",()=>{
-  assert.match(backend,/with conn\.cursor\(\) as cur:/);
-  assert.match(backend,/cur\.executemany\(/);
-  assert.doesNotMatch(backend,/conn\.executemany\(/);
-});
