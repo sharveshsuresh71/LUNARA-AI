@@ -34,7 +34,9 @@ FRONTEND_ORIGINS = [x.strip() for x in os.getenv("FRONTEND_ORIGINS", "http://loc
 _jwks = PyJWKClient(CLERK_JWKS_URL, cache_keys=True) if CLERK_JWKS_URL else None
 
 app = FastAPI(title="LUNARA AI API", version=APP_VERSION, docs_url="/docs" if os.getenv("ENABLE_API_DOCS", "true").lower() == "true" else None)
-app.add_middleware(CORSMiddleware, allow_origins=FRONTEND_ORIGINS, allow_credentials=True,
+# Vercel gives each deploy its own hostname; allow this project's preview and production domains too.
+FRONTEND_ORIGIN_REGEX = os.getenv("FRONTEND_ORIGIN_REGEX", r"https://lunara-[a-z0-9-]+-shark20\.vercel\.app")
+app.add_middleware(CORSMiddleware, allow_origins=FRONTEND_ORIGINS, allow_origin_regex=FRONTEND_ORIGIN_REGEX, allow_credentials=True,
                    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
                    allow_headers=["Authorization", "Content-Type", "X-Guest-Id"])
 
@@ -239,8 +241,9 @@ async def create_document(file: UploadFile | None = File(default=None), title: s
                 raise HTTPException(429, f"Guest libraries are limited to {GUEST_MAX_DOCS} documents. Create an account to keep more.")
         conn.execute("INSERT INTO documents(id,owner_id,title,file_name,source_type,page_count,char_count,status,raw_pdf) VALUES(%s,%s,%s,%s,%s,%s,%s,'ready',%s)",
                      (doc_id, owner, final_title[:180], file_name[:240], source_type, extracted.page_count, extracted.char_count, raw_pdf))
-        conn.executemany("INSERT INTO pages(doc_id,page_no,text) VALUES(%s,%s,%s)", [(doc_id,p.page_no,p.text) for p in extracted.pages])
-        conn.executemany("INSERT INTO chunks(doc_id,chunk_index,page_start,page_end,text) VALUES(%s,%s,%s,%s,%s)", [(doc_id,c.index,c.page_start,c.page_end,c.text) for c in chunks])
+        with conn.cursor() as cur:
+            cur.executemany("INSERT INTO pages(doc_id,page_no,text) VALUES(%s,%s,%s)", [(doc_id,p.page_no,p.text) for p in extracted.pages])
+            cur.executemany("INSERT INTO chunks(doc_id,chunk_index,page_start,page_end,text) VALUES(%s,%s,%s,%s,%s)", [(doc_id,c.index,c.page_start,c.page_end,c.text) for c in chunks])
         log_activity(conn, owner, "upload", doc_id, file_name)
     return {"id": doc_id, "title": final_title, "file_name": file_name, "source_type": source_type,
             "page_count": extracted.page_count, "char_count": extracted.char_count, "status": "ready"}
